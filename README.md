@@ -23,10 +23,10 @@ install does that with `Spiegelmond-Setup-<version>.exe /S /PATH`.
 drop a photo on it, or `Spiegelmond-<version>-portable.exe photo.jpg`.
 
 **Spiegelmond as the default program for photos.** Windows does not let a program make itself the
-default silently (since Windows 8 the choice is the user's and protected). So (IV-21):
+default silently (since Windows 8 the choice is the user's and protected), and the installer never
+makes Spiegelmond the default of any type by itself, not even of one no program owns (IV-25: Chrome
+blocked the 0.6.0 download as harmful while it did; an update takes such a default back). So (IV-21):
 
-- a ticked type that no program owns yet (often `.heic`, `.cr3`, `.nef` on a fresh Windows) opens
-  in Spiegelmond by double click right away;
 - the finish page has a box, ticked, **Make Spiegelmond the default for photos**: Finish opens
   Settings → Apps → Default apps at Spiegelmond (`ms-settings:defaultapps?registeredAppUser=Spiegelmond`;
   Windows 10 opens the Default apps page), choose **Set default** there, or a program for each type;

@@ -77,11 +77,15 @@ describe("the installer (IV-10)", () => {
     expect(check?.[2]).toHaveLength(9);
   });
 
-  it("takes an unowned type at once and gives back only its own default (IV-21)", async () => {
+  it("never makes itself the default of a type and takes back a default left by 0.6.0 (IV-25)", async () => {
     const hooks = (await import("../../src-tauri/nsis/hooks.nsh?raw")).default;
-    const add = hooks.match(/!macro IvAssociateExt EXT([\s\S]*?)!macroend/)?.[1] ?? "";
-    expect(add).toMatch(/ReadRegStr \$R2 HKCR "\.\$\{EXT\}" ""\s+\$\{If\} \$R2 == ""\s+\$\{OrIf\} \$R2 == "\$\{IV_PROGID\}"\s+WriteRegStr HKCU "Software\\Classes\\\.\$\{EXT\}" "" "\$\{IV_PROGID\}"/);
-    const remove = hooks.match(/!macro IvUnassociateExt EXT([\s\S]*?)!macroend/)?.[1] ?? "";
-    expect(remove).toMatch(/ReadRegStr \$R2 HKCU "Software\\Classes\\\.\$\{EXT\}" ""\s+\$\{If\} \$R2 == "\$\{IV_PROGID\}"\s+DeleteRegValue HKCU "Software\\Classes\\\.\$\{EXT\}" ""/);
+    // 0.6.0 wrote the default value of HKCU\Software\Classes\.<ext>, and Chrome blocked it as harmful.
+    expect(hooks).not.toMatch(/WriteRegStr HKCU "Software\\Classes\\\.\$\{EXT\}" ""/);
+    const drop = hooks.match(/!macro IvDropOwnDefault EXT([\s\S]*?)!macroend/)?.[1] ?? "";
+    expect(drop).toMatch(/ReadRegStr \$R2 HKCU "Software\\Classes\\\.\$\{EXT\}" ""\s+\$\{If\} \$R2 == "\$\{IV_PROGID\}"\s+DeleteRegValue HKCU "Software\\Classes\\\.\$\{EXT\}" ""/);
+    for (const macro of ["IvAssociateExt", "IvUnassociateExt"]) {
+      const body = hooks.match(new RegExp(`!macro ${macro} EXT([\\s\\S]*?)!macroend`))?.[1] ?? "";
+      expect(body).toContain('!insertmacro IvDropOwnDefault "${EXT}"');
+    }
   });
 });

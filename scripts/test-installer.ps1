@@ -1,6 +1,6 @@
 # Installer test of the Windows CI job (IV-10, as FM-11): silent install with /PATH, Open with and
-# Default apps registration (all file types, then only the chosen ones, IV-20; the default for types
-# no program owns, IV-21), start, the portable build with a file, silent update, silent uninstall; on the CI
+# Default apps registration (all file types, then only the chosen ones, IV-20; never the default of a
+# type, IV-25, and a default left by 0.6.0 taken back), start, the portable build with a file, silent update, silent uninstall; on the CI
 # machine only. Fails with a clear message at the first thing that is wrong.
 param(
   [Parameter(Mandatory = $true)][string]$Setup,
@@ -43,14 +43,10 @@ function OpenWith([string]$ext) {
   return (Test-Path $key) -and ((Get-Item $key).GetValueNames() -contains "Spiegelmond.Image")
 }
 
-# IV-21: the default Spiegelmond gives itself only to a type no program owns (HKLM has none).
+# IV-25: Spiegelmond never makes itself the default of a type (0.6.0 did for unowned ones, IV-21).
 function OwnDefault([string]$ext) {
   $value = (Get-ItemProperty "HKCU:\Software\Classes\.$ext" -ErrorAction SilentlyContinue)."(default)"
   return $value -eq "Spiegelmond.Image"
-}
-
-function MachineDefault([string]$ext) {
-  return (Get-ItemProperty "HKLM:\Software\Classes\.$ext" -ErrorAction SilentlyContinue)."(default)"
 }
 
 $allTypes = "jpg", "jpeg", "jfif", "png", "gif", "webp", "bmp", "avif", "tif", "tiff", "heic", "heif", "hif", "dng", "cr2", "nef", "nrw", "arw", "srw", "orf", "rw2", "pef", "erf", "3fr", "cr3"
@@ -66,6 +62,9 @@ function Uninstall() {
 }
 
 Check (-not (Test-Path $dir)) "nothing is installed before the test"
+# IV-25: what 0.6.0 left behind — a default of .cr3 pointing to Spiegelmond; the install takes it back.
+New-Item -Path "HKCU:\Software\Classes\.cr3" -Force | Out-Null
+Set-ItemProperty -Path "HKCU:\Software\Classes\.cr3" -Name "(default)" -Value "Spiegelmond.Image"
 $pathBefore = UserPath
 
 # 1. Install, with `iv` in PATH
@@ -93,11 +92,7 @@ foreach ($ext in $allTypes) {
   Check (OpenWith $ext) "Open with offers Spiegelmond for .$ext"
   Check ((Get-ItemProperty "$capsRoot\FileAssociations").".$ext" -eq "Spiegelmond.Image") "Default apps lists .$ext"
   Check ((Get-Item "$application\SupportedTypes").GetValueNames() -contains ".$ext") "Applications\iv.exe supports .$ext"
-  if ([string]::IsNullOrEmpty((MachineDefault $ext))) {
-    Check (OwnDefault $ext) ".$ext was owned by no program: Spiegelmond opens it at once"
-  } else {
-    Check (-not (OwnDefault $ext)) ".$ext keeps its program ($(MachineDefault $ext)): only the user changes it"
-  }
+  Check (-not (OwnDefault $ext)) ".$ext is not made Spiegelmond's by the installer: only the user picks a default (IV-25)"
 }
 Check ((UserPath) -split ";" -contains $dir) "the program folder is in the user PATH"
 
