@@ -65,17 +65,21 @@ export default function ToolsWindow({ protectedFolders, onProtectedChange, prese
   const chooseFolder = async () => {
     if (!inTauri) return;
     const chosen = await openDialog({ directory: true, multiple: false });
-    if (typeof chosen === "string") setFolder(chosen);
+    if (typeof chosen === "string") {
+      setFolder(chosen);
+      // IV-27: reading starts at once — choosing a folder means "work with it" (one click less).
+      start(chosen);
+    }
   };
 
-  const start = () => {
-    if (!folder || !inTauri) return;
+  const start = (root = folder, withSubfolders = recursive) => {
+    if (!root || !inTauri) return;
     const id = nextJob++;
     job.current = id;
     setSummary(null);
     setError(null);
     setProgress({ phase: "files", seen: 0 });
-    void indexFolder(id, folder, recursive, (event) => {
+    void indexFolder(id, root, withSubfolders, (event) => {
       if (job.current !== id) return;
       if (event.event === "progress") setProgress(event.progress);
       else {
@@ -117,7 +121,7 @@ export default function ToolsWindow({ protectedFolders, onProtectedChange, prese
           <span>{t("tools.subfolders")}</span>
         </label>
         <div className="tools__row">
-          <button type="button" className="button button--primary" disabled={!folder || running} onClick={start} {...tip(t("tips.read"))}>
+          <button type="button" className="button button--primary" disabled={!folder || running} onClick={() => start()} {...tip(t("tips.read"))}>
             {t("tools.index")}
           </button>
           {running && (

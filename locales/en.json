@@ -517,7 +517,7 @@
         "## 1. Photo archive: choose and read the folder — always the first step",
         "- Ctrl+M → Vollmond, then the Tools button (wrench).",
         "- \"Choose folder\" — the folder of your archive. \"With subfolders\" also takes everything inside it.",
-        "- \"Read the folder\": Spiegelmond reads which photos are there, their dates and camera data, a fingerprint of each file and the thumbnails, into its own index outside the folder. With progress and Stop; nothing in the photos changes.",
+        "- Reading starts as soon as the folder is chosen (\"Read the folder\" reads it again): Spiegelmond reads which photos are there, their dates and camera data, a fingerprint of each file and the thumbnails, into its own index outside the folder. With progress and Stop; nothing in the photos changes.",
         "- The second time it is quick: only new and changed files are read. The other tools appear after reading the folder; until then the window lists them and says what to press.",
         "## 2. Dates: check and fix",
         "- Why: phone galleries and many programs sort by the date taken inside the file; photos from WhatsApp, Telegram or old phones often lack it, and copying resets the file date.",

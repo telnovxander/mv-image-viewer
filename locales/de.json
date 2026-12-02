@@ -517,7 +517,7 @@
         "## 1. Fotoarchiv: Ordner wählen und einlesen — immer der erste Schritt",
         "- Strg+M → Vollmond, dann die Taste „Werkzeuge“ (Schraubenschlüssel).",
         "- „Ordner wählen“ — der Ordner Ihres Archivs. „Mit Unterordnern“ nimmt auch alles darin.",
-        "- „Ordner einlesen“: Spiegelmond liest, welche Fotos es gibt, ihre Daten und Kameradaten, einen Fingerabdruck jeder Datei und die Miniaturen, in seinen eigenen Index außerhalb des Ordners. Mit Fortschritt und „Anhalten“; an den Fotos ändert sich nichts.",
+        "- Das Einlesen beginnt, sobald der Ordner gewählt ist („Ordner einlesen“ liest ihn erneut): Spiegelmond liest, welche Fotos es gibt, ihre Daten und Kameradaten, einen Fingerabdruck jeder Datei und die Miniaturen, in seinen eigenen Index außerhalb des Ordners. Mit Fortschritt und „Anhalten“; an den Fotos ändert sich nichts.",
         "- Beim zweiten Mal geht es schnell: nur neue und geänderte Dateien werden gelesen. Die anderen Werkzeuge erscheinen nach dem Einlesen; bis dahin nennt das Fenster sie und sagt, was zu klicken ist.",
         "## 2. Daten: prüfen und korrigieren",
         "- Wozu: Handy-Galerien und viele Programme sortieren nach dem Aufnahmedatum in der Datei; Fotos aus WhatsApp, Telegram oder alten Handys haben es oft nicht, und Kopieren setzt das Dateidatum zurück.",

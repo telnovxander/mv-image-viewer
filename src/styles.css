@@ -860,14 +860,15 @@ body {
 
 /* IV-13: Vollmond's "Tools" window, amber accents (MV/BRAND.md: amber only in Vollmond). */
 .dialog:has(.tools) {
-  max-width: min(640px, calc(100vw - 32px));
+  /* IV-27: wide enough for the five date columns without cutting the times. */
+  max-width: min(860px, calc(100vw - 32px));
   border-top: 3px solid var(--accent-amber);
 }
 
 .tools {
   display: grid;
   gap: 16px;
-  width: min(600px, calc(100vw - 64px));
+  width: min(820px, calc(100vw - 64px));
 }
 
 .tools__heading {
