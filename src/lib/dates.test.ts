@@ -11,6 +11,7 @@ const row = (mismatch: boolean, taken: boolean): DateRow => ({
   proposed: stamp,
   mismatch,
   suspicious: false,
+  fixes: [],
 });
 
 describe("dates table (IV-14)", () => {

@@ -1,13 +1,24 @@
 import { Images, Star } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { applyBatch, cancelJob, duplicatesPreview, findSimilar, isBackendError, thumbUrl, type ApplyReport, type Plan, type PlanSummary, type SimilarGroup } from "../lib/backend";
-import { isProtected, toggleChoice } from "../lib/duplicates";
+import { cancelJob, duplicatesPreview, findSimilar, isBackendError, thumbUrl, type ApplyReport, type Plan, type PlanSummary, type SimilarGroup } from "../lib/backend";
+import { isProtected, toggleChoice, withoutFiles } from "../lib/duplicates";
 import { formatSize, numberText } from "../lib/format";
 import { tip } from "./TipLayer";
+import { ApplyPanel } from "./ApplyPanel";
 import { CompareDialog } from "./CompareDialog";
 
 const PAGE = 100;
+
+/**
+ * IV-27: three plain choices instead of the "how similar" slider (2…20 differing bits of the
+ * picture fingerprint, where a bigger number meant *less* alike). The middle one is the old default.
+ */
+export const SIMILARITY = [
+  { name: "near", bits: 4 },
+  { name: "similar", bits: 10 },
+  { name: "loose", bits: 16 },
+] as const;
 let nextJob = 2000;
 
 interface SimilarSectionProps {
@@ -33,11 +44,9 @@ export function SimilarSection({ folder, recursive, protectedFolders, onApplied 
   const [compare, setCompare] = useState<string[]>([]);
   const [comparing, setComparing] = useState(false);
   const [preview, setPreview] = useState<{ plan: Plan; summary: PlanSummary } | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [nextBatch, setNextBatch] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<ApplyReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** A new preview starts a new apply panel. */
+  const [previewId, setPreviewId] = useState(0);
   const job = useRef<number | null>(null);
 
   const errorText = (e: unknown) => (isBackendError(e) ? t(`error.${e.code}`, { path: e.path }) : String(e));
@@ -47,7 +56,6 @@ export function SimilarSection({ folder, recursive, protectedFolders, onApplied 
     job.current = id;
     setGroups(null);
     setPreview(null);
-    setReport(null);
     setError(null);
     setCompare([]);
     setProgress({ done: 0, total: 0 });
@@ -71,37 +79,27 @@ export function SimilarSection({ folder, recursive, protectedFolders, onApplied 
 
   const makePreview = async () => {
     setError(null);
-    setConfirming(false);
-    setNextBatch(0);
     try {
+      setPreviewId((n) => n + 1);
       setPreview(await duplicatesPreview(asGroups(), choice, protectedFolders));
     } catch (e) {
       setError(errorText(e));
     }
   };
 
-  const applyNext = async () => {
-    if (!preview) return;
-    const [start, end] = preview.summary.batches[nextBatch];
-    setBusy(true);
-    setConfirming(false);
-    try {
-      const done = await applyBatch(preview.plan, start, end, null);
-      setReport(done);
-      onApplied();
-      if (done.error) setError(errorText(done.error));
-      else setNextBatch((n) => n + 1);
-    } catch (e) {
-      setError(errorText(e));
+  /** IV-27: files gone to the Recycle Bin leave the list at once; the journal shows the batch. */
+  const afterBatch = (_report: ApplyReport, paths: string[]) => {
+    onApplied();
+    if (groups) {
+      const now = withoutFiles(groups, choice, paths);
+      setGroups(now.groups);
+      setChoice(now.choice);
     }
-    setBusy(false);
   };
 
   const toggleCompare = (path: string) =>
     setCompare((current) => (current.includes(path) ? current.filter((p) => p !== path) : [...current, path].slice(-2)));
 
-  const batches = preview?.summary.batches ?? [];
-  const batch = batches[nextBatch];
   const chosenCount = choice.reduce((n, c) => n + c.length, 0);
 
   return (
@@ -114,8 +112,13 @@ export function SimilarSection({ folder, recursive, protectedFolders, onApplied 
       <div className="tools__row">
         <label className="field field--row tools__inline" {...tip(t("tips.similar_threshold"))}>
           <span>{t("similar.threshold")}</span>
-          <input type="range" min={2} max={20} value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} />
-          <span className="mono">{threshold}</span>
+          <select className="select" value={threshold} onChange={(event) => setThreshold(Number(event.target.value))}>
+            {SIMILARITY.map((level) => (
+              <option key={level.bits} value={level.bits}>
+                {t(`similar.level_${level.name}`)}
+              </option>
+            ))}
+          </select>
         </label>
         <button type="button" className="button" disabled={progress !== null} onClick={search} {...tip(t("tips.similar_find"))}>
           {t("similar.find")}
@@ -132,7 +135,7 @@ export function SimilarSection({ folder, recursive, protectedFolders, onApplied 
           {t("similar.compare", { count: compare.length })}
         </button>
       </div>
-      {groups && <p className="dialog__text dialog__muted">{t("similar.found", { count: groups.length })}</p>}
+      {groups && <p className="dialog__text dialog__muted">{t("similar.found", { count: groups.length })} {t("similar.groups_hint")}</p>}
       {groups?.slice(0, shown).map((group, gi) => (
         <div key={group.files[0].path} className="dup__group">
           {group.files.map((f, fi) => {
@@ -178,33 +181,20 @@ export function SimilarSection({ folder, recursive, protectedFolders, onApplied 
           {t("duplicates.more", { count: groups.length - shown })}
         </button>
       )}
-      {chosenCount > 0 && (
-        <div className="tools__row">
-          <button type="button" className="button" disabled={busy} onClick={() => void makePreview()} {...tip(t("tips.dup_preview"))}>
-            {t("duplicates.preview")}
-          </button>
-        </div>
-      )}
-      {preview && (
-        <div className="tools__preview" role="status">
-          <p className="dialog__text">{t("duplicates.summary", { count: preview.summary.files })}</p>
-          {batch && !confirming && (
-            <button type="button" className="button button--primary" disabled={busy} onClick={() => setConfirming(true)} {...tip(t("tips.apply_bin"))}>
-              {t("duplicates.apply_batch", { n: nextBatch + 1, of: batches.length, count: batch[1] - batch[0] })}
+      {groups && (chosenCount > 0 || preview) && (
+        // IV-27: the next step stays at the bottom of the window, however long the list is.
+        <div className="tools__actions">
+          <div className="tools__row tools__inline">
+            <span>{t("duplicates.chosen", { count: chosenCount })}</span>
+            <button type="button" className="button" disabled={chosenCount === 0} onClick={() => void makePreview()} {...tip(t("tips.dup_preview"))}>
+              {t("duplicates.preview")}
             </button>
+          </div>
+          {preview && (
+            <ApplyPanel key={previewId} preview={preview} texts="duplicates" onBatchDone={afterBatch}>
+              <p className="dialog__text">{t("duplicates.summary", { count: preview.summary.files })}</p>
+            </ApplyPanel>
           )}
-          {batch && confirming && (
-            <div className="tools__row">
-              <span>{t("duplicates.confirm", { count: batch[1] - batch[0] })}</span>
-              <button type="button" className="button button--primary" disabled={busy} onClick={() => void applyNext()} {...tip(t("tips.confirm_bin"))}>
-                {t("duplicates.confirm_yes")}
-              </button>
-              <button type="button" className="button" onClick={() => setConfirming(false)} {...tip(t("tips.cancel"))}>
-                {t("common.cancel")}
-              </button>
-            </div>
-          )}
-          {!batch && report && <p className="dialog__text">{t("duplicates.all_done")}</p>}
         </div>
       )}
       {error && (

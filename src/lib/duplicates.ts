@@ -20,3 +20,34 @@ export function toggleChoice(choice: string[][], groups: readonly DuplicateGroup
   if (next.length >= groups[index].files.length) return choice;
   return choice.map((c, i) => (i === index ? next : c));
 }
+
+/** A group of duplicates or of similar photos (keep / best: the index of the suggested file). */
+interface AnyGroup {
+  files: { path: string }[];
+  keep?: number;
+  best?: number;
+  qualities?: unknown[];
+}
+
+/**
+ * IV-27: after files went to the Recycle Bin, the groups as they are now: those files leave their
+ * group (with their quality), the kept / best file keeps its mark, a group of one file is no
+ * group any more, and the choice follows. Point 16 still holds: a group never loses every file.
+ */
+export function withoutFiles<G extends AnyGroup>(groups: readonly G[], choice: readonly string[][], gone: readonly string[]): { groups: G[]; choice: string[][] } {
+  const away = new Set(gone);
+  const nextGroups: G[] = [];
+  const nextChoice: string[][] = [];
+  groups.forEach((group, gi) => {
+    const kept = group.files.map((f, i) => [f, i] as const).filter(([f]) => !away.has(f.path));
+    if (kept.length < 2) return;
+    const indexOf = (old: number | undefined) => Math.max(0, kept.findIndex(([, i]) => i === old));
+    const next = { ...group, files: kept.map(([f]) => f) } as G;
+    if (group.keep !== undefined) next.keep = indexOf(group.keep);
+    if (group.best !== undefined) next.best = indexOf(group.best);
+    if (group.qualities) next.qualities = kept.map(([, i]) => group.qualities?.[i]);
+    nextGroups.push(next);
+    nextChoice.push((choice[gi] ?? []).filter((p) => !away.has(p)));
+  });
+  return { groups: nextGroups, choice: nextChoice };
+}

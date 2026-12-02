@@ -2,8 +2,9 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Layers } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { applyBatch, batchPreview, isBackendError, type ApplyReport, type Plan, type Planned, type PlanSummary } from "../lib/backend";
+import { batchPreview, isBackendError, type Plan, type Planned, type PlanSummary } from "../lib/backend";
 import { tip } from "./TipLayer";
+import { ApplyPanel } from "./ApplyPanel";
 import { BUILT_IN, EMPTY_CHAIN, stepsOf, type Chain, type Preset } from "../lib/batch";
 
 interface BatchSectionProps {
@@ -24,10 +25,8 @@ export function BatchSection({ folder, recursive, presets, onPresetsChange, onAp
   const [chain, setChain] = useState<Chain>(EMPTY_CHAIN);
   const [outDir, setOutDir] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ plan: Plan; summary: PlanSummary; planned: Planned[] } | null>(null);
-  const [nextBatch, setNextBatch] = useState(0);
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<ApplyReport | null>(null);
+  /** A new preview starts a new apply panel. */
+  const [previewId, setPreviewId] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [presetName, setPresetName] = useState("");
 
@@ -48,36 +47,15 @@ export function BatchSection({ folder, recursive, presets, onPresetsChange, onAp
   const makePreview = async () => {
     if (!outDir) return;
     setError(null);
-    setReport(null);
-    setConfirming(false);
-    setNextBatch(0);
     try {
+      setPreviewId((n) => n + 1);
       setPreview(await batchPreview(folder, recursive, stepsOf(chain), outDir));
     } catch (e) {
       setError(errorText(e));
     }
   };
 
-  const applyNext = async () => {
-    if (!preview) return;
-    const [start, end] = preview.summary.batches[nextBatch];
-    setBusy(true);
-    setConfirming(false);
-    try {
-      const done = await applyBatch(preview.plan, start, end, null);
-      setReport(done);
-      onApplied();
-      if (done.error) setError(errorText(done.error));
-      else setNextBatch((n) => n + 1);
-    } catch (e) {
-      setError(errorText(e));
-    }
-    setBusy(false);
-  };
-
   const all = [...BUILT_IN.map((p) => ({ ...p, label: t(`batch.preset_${p.name}`), own: false })), ...presets.map((p) => ({ ...p, label: p.name, own: true }))];
-  const batches = preview?.summary.batches ?? [];
-  const batch = batches[nextBatch];
 
   return (
     <section className="tools__section" aria-labelledby="tools-batch">
@@ -157,44 +135,23 @@ export function BatchSection({ folder, recursive, presets, onPresetsChange, onAp
         <span className="tools__folder mono">{outDir ?? t("batch.no_out_dir")}</span>
       </div>
       <div className="tools__row">
-        <button type="button" className="button" disabled={!outDir || busy} onClick={() => void makePreview()} {...tip(t("tips.batch_preview"))}>
+        <button type="button" className="button" disabled={!outDir} onClick={() => void makePreview()} {...tip(t("tips.batch_preview"))}>
           {t("batch.preview")}
         </button>
       </div>
       {preview && (
-        <div className="tools__preview" role="status">
-          <p className="dialog__text">{t("batch.summary", { count: preview.planned.length })}</p>
-          <ul className="tools__journal">
-            {preview.planned.slice(0, 200).map((p) => (
-              <li key={p.source} className="mono">
-                {p.source.split(/[\\/]/).pop()} → {p.target.split(/[\\/]/).pop()} · {p.width}×{p.height}
-              </li>
-            ))}
-          </ul>
-          {preview.planned.length > 200 && <p className="dialog__text dialog__muted">{t("batch.more", { count: preview.planned.length - 200 })}</p>}
-          {preview.summary.warnings.map(([path, kind]) => (
-            <p key={path} className="dialog__text tools__warning">
-              ⚠ {t(`dates.warning_${kind}`, { path })}
-            </p>
-          ))}
-          {batches.length > 1 && <p className="dialog__text dialog__muted">{t("dates.batches", { count: batches.length })}</p>}
-          {batch && !confirming && (
-            <button type="button" className="button button--primary" disabled={busy} onClick={() => setConfirming(true)} {...tip(t("tips.apply_copies"))}>
-              {t("batch.apply_batch", { n: nextBatch + 1, of: batches.length, count: batch[1] - batch[0] })}
-            </button>
-          )}
-          {batch && confirming && (
-            <div className="tools__row">
-              <span>{t("batch.confirm", { count: batch[1] - batch[0] })}</span>
-              <button type="button" className="button button--primary" disabled={busy} onClick={() => void applyNext()} {...tip(t("tips.confirm_copies"))}>
-                {t("batch.confirm_yes")}
-              </button>
-              <button type="button" className="button" onClick={() => setConfirming(false)} {...tip(t("tips.cancel"))}>
-                {t("common.cancel")}
-              </button>
-            </div>
-          )}
-          {!batch && report && <p className="dialog__text">{t("batch.all_done")}</p>}
+        <div className="tools__actions">
+          <ApplyPanel key={previewId} preview={preview} texts="batch" list={false} onBatchDone={() => onApplied()}>
+            <p className="dialog__text">{t("batch.summary", { count: preview.planned.length })}</p>
+            <ul className="tools__changes mono">
+              {preview.planned.slice(0, 200).map((p) => (
+                <li key={p.source}>
+                  {p.source.split(/[\\/]/).pop()} → {p.target.split(/[\\/]/).pop()} · {p.width}×{p.height}
+                </li>
+              ))}
+              {preview.planned.length > 200 && <li className="dialog__muted">{t("batch.more", { count: preview.planned.length - 200 })}</li>}
+            </ul>
+          </ApplyPanel>
         </div>
       )}
       {error && (

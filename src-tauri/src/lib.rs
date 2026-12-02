@@ -428,8 +428,13 @@ fn indexed(
     recursive: bool,
 ) -> Result<Vec<iv_core::vollmond::index::Indexed>, IvError> {
     let (cache, _) = vollmond_dirs()?;
-    let index = iv_core::vollmond::index::Index::open(&cache.join("index.sqlite"))?;
-    index.images(std::path::Path::new(folder), recursive)
+    let mut index = iv_core::vollmond::index::Index::open(&cache.join("index.sqlite"))?;
+    // IV-27: the files as they are now ("Read again" showed the index as it was).
+    index.refreshed(
+        std::path::Path::new(folder),
+        recursive,
+        &std::sync::atomic::AtomicBool::new(false),
+    )
 }
 
 /// The dates table of an indexed folder (IV-14). Reads only.
@@ -545,8 +550,8 @@ fn find_similar(
     let registry = jobs.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let result = vollmond_dirs().and_then(|(cache, _)| {
-            let index = iv_core::vollmond::index::Index::open(&cache.join("index.sqlite"))?;
-            let images = index.images(std::path::Path::new(&folder), recursive)?;
+            let mut index = iv_core::vollmond::index::Index::open(&cache.join("index.sqlite"))?;
+            let images = index.refreshed(std::path::Path::new(&folder), recursive, &cancel)?;
             let thumbs = iv_core::thumbs::ThumbCache::new(
                 &cache.join("thumbs"),
                 iv_core::thumbs::CACHE_LIMIT,

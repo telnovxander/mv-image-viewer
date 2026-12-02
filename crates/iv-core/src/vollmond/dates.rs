@@ -321,6 +321,10 @@ pub struct DateRow {
     pub mismatch: bool,
     /// The proposed date is in the future or before 1990 (point 13).
     pub suspicious: bool,
+    /// IV-27: what fixing would change in this file: "taken" (the date taken, from the name) and
+    /// "file_modified" (the file date). Filled by `dates_tool::rows`, so the table shows exactly
+    /// what the preview will list.
+    pub fixes: Vec<String>,
 }
 
 /// How far the modification time may be from the date taken before it counts as wrong: cameras
@@ -350,6 +354,7 @@ pub fn row(path: &str, taken: Option<Stamp>, modified: Option<Stamp>, today: Sta
         proposed,
         mismatch: name_vs_exif || modified_off,
         suspicious,
+        fixes: Vec::new(),
     }
 }
 

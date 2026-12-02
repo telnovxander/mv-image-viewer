@@ -260,6 +260,11 @@ body {
 .dialog {
   min-width: 320px;
   max-width: min(480px, calc(100vw - 32px));
+  /* IV-27: a window taller than the screen scrolls (Vollmond's tools went past the bottom edge and
+     their buttons could not be reached); the title and the cross stay at the top. */
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
   padding: 16px;
   background: var(--surface);
@@ -275,6 +280,11 @@ body {
 
 /* IV-20: the title and the cross that closes the window, in its top right corner. */
 .dialog__header {
+  position: sticky;
+  top: -16px;
+  z-index: 3;
+  padding-top: 10px;
+  background: var(--surface);
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -972,6 +982,54 @@ body {
 
 .tools__undo {
   margin-left: 8px;
+}
+
+/* IV-27: the next step of a tool stays at the bottom of the scrolling window: what is chosen,
+   the preview "now → after", batches, the confirmation and the result. */
+.tools__actions {
+  position: sticky;
+  bottom: -16px;
+  z-index: 2;
+  margin: 10px -16px -16px;
+  padding: 8px 16px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -6px 12px -8px color-mix(in srgb, var(--text) 35%, transparent);
+}
+
+.tools__apply {
+  margin-top: 8px;
+  padding: 8px 10px;
+  max-height: 45vh;
+  overflow-y: auto;
+  border-left: 3px solid var(--accent-amber);
+  background: var(--surface-alt);
+}
+
+.tools__changes {
+  max-height: 150px;
+  margin: 6px 0;
+  padding-left: 18px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+.tools__done {
+  font-weight: var(--font-weight-strong);
+}
+
+/* IV-27: the cells the fix will change, and their sample in the legend under the table. */
+.dates__cell--fix,
+.dates__legend {
+  background: color-mix(in srgb, var(--accent-amber) 28%, transparent);
+  border-radius: 3px;
+}
+
+.dates__legend {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
 }
 
 /* IV-15: setting dates by hand for the chosen rows. */

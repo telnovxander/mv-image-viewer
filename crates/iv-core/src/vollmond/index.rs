@@ -402,6 +402,20 @@ impl Index {
             .map_err(&failed)
     }
 
+    /// IV-27: the images of `folder` as they are on disk now. Every tool reads through this, so a
+    /// date fixed a minute ago, a file added or one moved to the Recycle Bin shows at once ("Read
+    /// again" used to show the index as it was). New and changed files are read again, gone ones
+    /// leave the index; an unchanged file costs one look at its size and time. Reads only.
+    pub fn refreshed(
+        &mut self,
+        folder: &Path,
+        recursive: bool,
+        cancel: &AtomicBool,
+    ) -> Result<Vec<Indexed>, IvError> {
+        self.index(folder, recursive, true, cancel, |_| {})?;
+        self.images(folder, recursive)
+    }
+
     /// The images of `folder` (and below when `recursive`) in the index, by path.
     pub fn images(&self, folder: &Path, recursive: bool) -> Result<Vec<Indexed>, IvError> {
         let failed = sql_error(folder);
@@ -483,6 +497,46 @@ mod tests {
             fs::copy(testdata(name), root.join(to)).expect("copy");
         }
         temp
+    }
+
+    #[test]
+    fn refreshed_reads_changed_new_and_gone_files_again() {
+        let temp = archive();
+        let root = temp.path();
+        let mut index = Index::in_memory().expect("index");
+        run(&mut index, root, true);
+        let before = index.images(root, true).expect("images");
+        let a = before
+            .iter()
+            .find(|i| i.path.ends_with("a.jpg") && !i.path.contains("copy"))
+            .expect("a")
+            .clone();
+
+        // A date fixed by a tool moves the file time; a file comes, another goes.
+        let earlier = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_500_000_000);
+        fs::File::options()
+            .write(true)
+            .open(&a.path)
+            .expect("open")
+            .set_modified(earlier)
+            .expect("time");
+        fs::copy(testdata("orientation-1.jpg"), root.join("new.jpg")).expect("copy");
+        fs::remove_file(root.join("b.png")).expect("remove");
+
+        // The stale index still shows the old state...
+        assert_eq!(
+            index.images(root, true).expect("images").len(),
+            before.len()
+        );
+        // ...the refreshed one shows the disk.
+        let now = index
+            .refreshed(root, true, &AtomicBool::new(false))
+            .expect("refreshed");
+        let a_now = now.iter().find(|i| i.path == a.path).expect("a");
+        assert_eq!(a_now.modified, 1_500_000_000_000);
+        assert!(a_now.hash.is_some(), "a changed file gets its hash again");
+        assert!(now.iter().any(|i| i.path.ends_with("new.jpg")));
+        assert!(!now.iter().any(|i| i.path.ends_with("b.png")));
     }
 
     fn run(index: &mut Index, root: &Path, recursive: bool) -> IndexSummary {

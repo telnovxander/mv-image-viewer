@@ -250,6 +250,8 @@ export interface DateRow {
   proposed: Stamp | null;
   mismatch: boolean;
   suspicious: boolean;
+  /** IV-27: what fixing changes in this file ("taken", "file_modified"), as the preview will list it. */
+  fixes: string[];
 }
 
 export interface Plan {

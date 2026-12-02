@@ -2,8 +2,9 @@ import { CalendarClock } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { inputToStamp } from "../components/DateEditDialog";
-import { applyBatch, transferReport, type TransferReport, datesPreview, isBackendError, manualDatesPreview, datesRows, type ManualDates, type ApplyReport, type DateRow, type Plan, type PlanSummary } from "../lib/backend";
+import { transferReport, type TransferReport, datesPreview, isBackendError, manualDatesPreview, datesRows, type ManualDates, type ApplyReport, type DateRow, type Plan, type PlanSummary } from "../lib/backend";
 import { tip } from "./TipLayer";
+import { ApplyPanel } from "./ApplyPanel";
 import { filterRows, stampText, visibleRows, type DateFilter } from "../lib/dates";
 
 const ROW = 22;
@@ -31,10 +32,11 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
   const [top, setTop] = useState(0);
   const [preview, setPreview] = useState<{ plan: Plan; summary: PlanSummary } | null>(null);
   const [withSuspicious, setWithSuspicious] = useState(false);
-  const [nextBatch, setNextBatch] = useState(0);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<ApplyReport | null>(null);
+  /** A new preview starts a new apply panel. */
+  const [previewId, setPreviewId] = useState(0);
+  /** IV-27: the files were changed: the table shows them as they are now. */
+  const [fixed, setFixed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   /** IV-16: the report before copying to a phone. */
   const [transfer, setTransfer] = useState<TransferReport | null>(null);
@@ -51,23 +53,35 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
   const errorText = (e: unknown) =>
     isBackendError(e) ? t(`error.${e.code}`, { path: e.path }) : String(e);
 
-  const load = async () => {
-    setError(null);
-    setPreview(null);
-    setReport(null);
+  /** Read the dates again: IV-27, from the files as they are now (the index is brought up to date first). */
+  const readRows = async () => {
+    setBusy(true);
     try {
       setRows(await datesRows(folder, recursive));
     } catch (e) {
       setError(errorText(e));
     }
+    setBusy(false);
+  };
+
+  const load = async () => {
+    setError(null);
+    setPreview(null);
+    setFixed(0);
+    await readRows();
+  };
+
+  /** A batch was written: the journal and the table show it at once (the preview stays for the next batch). */
+  const afterBatch = (done: ApplyReport) => {
+    onApplied();
+    setFixed((n) => n + done.applied);
+    void readRows();
   };
 
   const makePreview = async (suspicious = withSuspicious) => {
     setError(null);
-    setReport(null);
-    setConfirming(false);
-    setNextBatch(0);
     try {
+      setPreviewId((n) => n + 1);
       setPreview(await datesPreview(folder, recursive, suspicious));
     } catch (e) {
       setError(errorText(e));
@@ -90,9 +104,6 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
     const how = manualHow();
     if (!how || !rows) return;
     setError(null);
-    setReport(null);
-    setConfirming(false);
-    setNextBatch(0);
     const paths = rows.filter((r) => chosen.has(r.path)).map((r) => r.path);
     try {
       setPreview(await manualDatesPreview(paths, how, suspicious));
@@ -109,27 +120,8 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
       return next;
     });
 
-  const applyNext = async () => {
-    if (!preview) return;
-    const [start, end] = preview.summary.batches[nextBatch];
-    setBusy(true);
-    setConfirming(false);
-    try {
-      const done = await applyBatch(preview.plan, start, end, null);
-      setReport(done);
-      onApplied();
-      if (done.error) setError(errorText(done.error));
-      else setNextBatch((n) => n + 1);
-    } catch (e) {
-      setError(errorText(e));
-    }
-    setBusy(false);
-  };
-
   const shown = rows ? filterRows(rows, filter) : [];
   const [first, last] = visibleRows(top, VIEW, shown.length, ROW);
-  const batches = preview?.summary.batches ?? [];
-  const batch = batches[nextBatch];
 
   return (
     <section className="tools__section" aria-labelledby="tools-dates">
@@ -139,7 +131,7 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
       </h3>
       <p className="dialog__text tools__why">{t("dates.why")}</p>
       <div className="tools__row">
-        <button type="button" className="button" onClick={() => void load()} {...tip(t("tips.dates_show"))}>
+        <button type="button" className="button" disabled={busy} onClick={() => void load()} {...tip(t("tips.dates_show"))}>
           {t(rows ? "dates.reload" : "dates.show")}
         </button>
         <button
@@ -224,9 +216,9 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
                     <span>
                       <input type="checkbox" aria-label={baseName(r.path)} {...tip(t("tips.dates_row"))} checked={chosen.has(r.path)} onChange={() => toggle(r.path)} /> {baseName(r.path)}
                     </span>
-                    <span className="mono">{stampText(r.taken, language)}</span>
+                    <span className={r.fixes.includes("taken") ? "mono dates__cell--fix" : "mono"}>{stampText(r.taken, language)}</span>
                     <span className="mono">{stampText(r.from_name?.stamp ?? null, language)}</span>
-                    <span className="mono">{stampText(r.modified, language)}</span>
+                    <span className={r.fixes.includes("file_modified") ? "mono dates__cell--fix" : "mono"}>{stampText(r.modified, language)}</span>
                     <span className="mono">
                       {stampText(r.proposed, language)}
                       {r.suspicious && ` ⚠ ${t("dates.suspicious")}`}
@@ -236,6 +228,9 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
               </div>
             </div>
           </div>
+          <p className="dialog__text dialog__muted">
+            <span className="dates__legend" aria-hidden="true" /> {t("dates.legend")}
+          </p>
           <div className="tools__row">
             <button type="button" className="button" disabled={busy} onClick={() => void makePreview()} {...tip(t("tips.dates_preview"))}>
               {t("dates.preview")}
@@ -311,40 +306,17 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
         </div>
       )}
       {preview && (
-        <div className="tools__preview" role="status">
-          <p className="dialog__text">
-            {t("dates.summary", { count: preview.summary.files, changes: preview.summary.changes })}
-            {preview.summary.suspicious > 0 && ` ${t("dates.summary_suspicious", { count: preview.summary.suspicious })}`}
-          </p>
-          {preview.plan.changes.some((c) => c.field === "taken" && c.before !== null) && (
-            <p className="dialog__text tools__warning">⚠ {t("dates.overwrites")}</p>
-          )}
-          {preview.summary.warnings.map(([path, kind]) => (
-            <p key={path} className="dialog__text tools__warning">
-              ⚠ {t(`dates.warning_${kind}`, { path })}
+        <div className="tools__actions">
+          <ApplyPanel key={previewId} preview={preview} texts="dates" onBatchDone={afterBatch}>
+            <p className="dialog__text">
+              {t("dates.summary", { count: preview.summary.files, changes: preview.summary.changes })}
+              {preview.summary.suspicious > 0 && ` ${t("dates.summary_suspicious", { count: preview.summary.suspicious })}`}
             </p>
-          ))}
-          {batches.length > 1 && <p className="dialog__text dialog__muted">{t("dates.batches", { count: batches.length })}</p>}
-          {batch && !confirming && (
-            <button type="button" className="button button--primary" disabled={busy || preview.summary.changes === 0} onClick={() => setConfirming(true)} {...tip(t("tips.apply"))}>
-              {t("dates.apply_batch", { n: nextBatch + 1, of: batches.length, count: batch[1] - batch[0] })}
-            </button>
-          )}
-          {batch && confirming && (
-            <div className="tools__row">
-              <span>{t("dates.confirm", { count: batch[1] - batch[0] })}</span>
-              <button type="button" className="button button--primary" disabled={busy} onClick={() => void applyNext()} {...tip(t("tips.confirm"))}>
-                {t("dates.confirm_yes")}
-              </button>
-              <button type="button" className="button" onClick={() => setConfirming(false)} {...tip(t("tips.cancel"))}>
-                {t("common.cancel")}
-              </button>
-            </div>
-          )}
-          {!batch && report && <p className="dialog__text">{t("dates.all_done")}</p>}
+            {preview.plan.changes.some((c) => c.field === "taken" && c.before !== null) && <p className="dialog__text tools__warning">⚠ {t("dates.overwrites")}</p>}
+          </ApplyPanel>
         </div>
       )}
-      {report && !report.error && <p className="dialog__text dialog__muted">{t("dates.applied", { count: report.applied })}</p>}
+      {fixed > 0 && <p className="dialog__text dialog__muted" role="status">{t("dates.applied", { count: fixed })} {t("dates.table_now")}</p>}
       {error && (
         <p className="dialog__text tools__error" role="alert">
           {error}

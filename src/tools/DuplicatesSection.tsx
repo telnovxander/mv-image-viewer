@@ -2,10 +2,11 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Copy, Lock } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { applyBatch, cancelJob, duplicatesPreview, findDuplicates, isBackendError, thumbUrl, type ApplyReport, type DuplicateGroup, type Plan, type PlanSummary } from "../lib/backend";
-import { defaultChoice, isProtected, toggleChoice } from "../lib/duplicates";
+import { cancelJob, duplicatesPreview, findDuplicates, isBackendError, thumbUrl, type ApplyReport, type DuplicateGroup, type Plan, type PlanSummary } from "../lib/backend";
+import { defaultChoice, isProtected, toggleChoice, withoutFiles } from "../lib/duplicates";
 import { formatSize } from "../lib/format";
 import { tip } from "./TipLayer";
+import { ApplyPanel } from "./ApplyPanel";
 import { stampText } from "../lib/dates";
 
 /** Groups shown at once; more with "Show more" (a page stays light with thousands of groups). */
@@ -34,11 +35,9 @@ export function DuplicatesSection({ folder, recursive, protectedFolders, onProte
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [preview, setPreview] = useState<{ plan: Plan; summary: PlanSummary } | null>(null);
-  const [nextBatch, setNextBatch] = useState(0);
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<ApplyReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** A new preview starts a new apply panel. */
+  const [previewId, setPreviewId] = useState(0);
   const job = useRef<number | null>(null);
 
   const errorText = (e: unknown) => (isBackendError(e) ? t(`error.${e.code}`, { path: e.path }) : String(e));
@@ -48,7 +47,6 @@ export function DuplicatesSection({ folder, recursive, protectedFolders, onProte
     job.current = id;
     setGroups(null);
     setPreview(null);
-    setReport(null);
     setError(null);
     setProgress({ done: 0, total: 0 });
     void findDuplicates(id, folder, recursive, (event) => {
@@ -69,30 +67,22 @@ export function DuplicatesSection({ folder, recursive, protectedFolders, onProte
   const makePreview = async () => {
     if (!groups) return;
     setError(null);
-    setConfirming(false);
-    setNextBatch(0);
     try {
+      setPreviewId((n) => n + 1);
       setPreview(await duplicatesPreview(groups, choice, protectedFolders));
     } catch (e) {
       setError(errorText(e));
     }
   };
 
-  const applyNext = async () => {
-    if (!preview) return;
-    const [start, end] = preview.summary.batches[nextBatch];
-    setBusy(true);
-    setConfirming(false);
-    try {
-      const done = await applyBatch(preview.plan, start, end, null);
-      setReport(done);
-      onApplied();
-      if (done.error) setError(errorText(done.error));
-      else setNextBatch((n) => n + 1);
-    } catch (e) {
-      setError(errorText(e));
+  /** IV-27: files gone to the Recycle Bin leave the list at once; the journal shows the batch. */
+  const afterBatch = (_report: ApplyReport, paths: string[]) => {
+    onApplied();
+    if (groups) {
+      const now = withoutFiles(groups, choice, paths);
+      setGroups(now.groups);
+      setChoice(now.choice);
     }
-    setBusy(false);
   };
 
   const addProtected = async () => {
@@ -106,8 +96,6 @@ export function DuplicatesSection({ folder, recursive, protectedFolders, onProte
     }
   };
 
-  const batches = preview?.summary.batches ?? [];
-  const batch = batches[nextBatch];
   const chosenCount = choice.reduce((n, c) => n + c.length, 0);
 
   return (
@@ -147,7 +135,7 @@ export function DuplicatesSection({ folder, recursive, protectedFolders, onProte
       </div>
       {groups && (
         <p className="dialog__text dialog__muted">
-          {t("duplicates.found", { count: groups.length })} {t("duplicates.chosen", { count: chosenCount })}
+          {t("duplicates.found", { count: groups.length })} {t("duplicates.groups_hint")}
         </p>
       )}
       {groups?.slice(0, shown).map((group, gi) => (
@@ -189,37 +177,22 @@ export function DuplicatesSection({ folder, recursive, protectedFolders, onProte
           {t("duplicates.more", { count: groups.length - shown })}
         </button>
       )}
-      {groups && chosenCount > 0 && (
-        <div className="tools__row">
-          <button type="button" className="button" disabled={busy} onClick={() => void makePreview()} {...tip(t("tips.dup_preview"))}>
-            {t("duplicates.preview")}
-          </button>
-        </div>
-      )}
-      {preview && (
-        <div className="tools__preview" role="status">
-          <p className="dialog__text">{t("duplicates.summary", { count: preview.summary.files })}</p>
-          {batches.length > 1 && <p className="dialog__text dialog__muted">{t("dates.batches", { count: batches.length })}</p>}
-          {batch && !confirming && (
-            <button type="button" className="button button--primary" disabled={busy} onClick={() => setConfirming(true)} {...tip(t("tips.apply_bin"))}>
-              {t("duplicates.apply_batch", { n: nextBatch + 1, of: batches.length, count: batch[1] - batch[0] })}
+      {groups && (chosenCount > 0 || preview) && (
+        // IV-27: the next step stays at the bottom of the window, however long the list is.
+        <div className="tools__actions">
+          <div className="tools__row tools__inline">
+            <span>{t("duplicates.chosen", { count: chosenCount })}</span>
+            <button type="button" className="button" disabled={chosenCount === 0} onClick={() => void makePreview()} {...tip(t("tips.dup_preview"))}>
+              {t("duplicates.preview")}
             </button>
+          </div>
+          {preview && (
+            <ApplyPanel key={previewId} preview={preview} texts="duplicates" onBatchDone={afterBatch}>
+              <p className="dialog__text">{t("duplicates.summary", { count: preview.summary.files })}</p>
+            </ApplyPanel>
           )}
-          {batch && confirming && (
-            <div className="tools__row">
-              <span>{t("duplicates.confirm", { count: batch[1] - batch[0] })}</span>
-              <button type="button" className="button button--primary" disabled={busy} onClick={() => void applyNext()} {...tip(t("tips.confirm_bin"))}>
-                {t("duplicates.confirm_yes")}
-              </button>
-              <button type="button" className="button" onClick={() => setConfirming(false)} {...tip(t("tips.cancel"))}>
-                {t("common.cancel")}
-              </button>
-            </div>
-          )}
-          {!batch && report && <p className="dialog__text">{t("duplicates.all_done")}</p>}
         </div>
       )}
-      {report && !report.error && <p className="dialog__text dialog__muted">{t("duplicates.applied", { count: report.applied })}</p>}
       {error && (
         <p className="dialog__text tools__error" role="alert">
           {error}

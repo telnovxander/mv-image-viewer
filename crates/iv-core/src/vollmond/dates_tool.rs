@@ -53,7 +53,13 @@ pub fn rows(images: &[Indexed], today: Stamp) -> Vec<DateRow> {
         .map(|image| {
             let taken = image.taken.as_deref().and_then(Stamp::parse);
             let modified = utc_to_local(image.modified.div_euclid(1000));
-            dates::row(&image.path, taken, modified, today)
+            let mut row = dates::row(&image.path, taken, modified, today);
+            row.fixes = plan(std::slice::from_ref(&row), true)
+                .changes
+                .into_iter()
+                .map(|c| c.field)
+                .collect();
+            row
         })
         .collect()
 }
@@ -354,6 +360,76 @@ mod tests {
             .index(photos, false, false, &AtomicBool::new(false), |_| {})
             .expect("index");
         rows(&index.images(photos, false).expect("images"), today())
+    }
+
+    /// IV-27, Alex's example: EXIF and the name say 14.07.2017 22:51:44, the file date says
+    /// 07.08.2018 (copied a year later). The row is a mismatch, the date taken is right and stays,
+    /// only the file date is fixed — and the table says so.
+    #[test]
+    fn a_right_date_taken_and_a_late_file_date_fix_only_the_file_date() {
+        let temp = tempfile::tempdir().expect("temp");
+        let photo = temp.path().join("IMG_20170714_225144.jpg");
+        let jpeg = fs::read(testdata("orientation-1.jpg")).expect("read");
+        fs::write(
+            &photo,
+            set_date_taken(&jpeg, Some("2017-07-14T22:51:44")).expect("exif"),
+        )
+        .expect("write");
+        let late = Stamp::parse("2018-08-07T21:29:12").expect("stamp");
+        set_file_time(
+            &photo,
+            UNIX_EPOCH + Duration::from_secs(u64::try_from(local_to_utc(late)).expect("time")),
+        )
+        .expect("time");
+
+        let rows = table(temp.path());
+        let [row] = rows.as_slice() else {
+            panic!("one row")
+        };
+        assert_eq!(
+            row.taken.map(|s| s.iso()).as_deref(),
+            Some("2017-07-14T22:51:44")
+        );
+        assert_eq!(
+            row.from_name.map(|n| n.stamp.iso()).as_deref(),
+            Some("2017-07-14T22:51:44")
+        );
+        assert_eq!(
+            row.modified.map(|s| s.iso()).as_deref(),
+            Some("2018-08-07T21:29:12")
+        );
+        assert_eq!(
+            row.proposed.map(|s| s.iso()).as_deref(),
+            Some("2017-07-14T22:51:44")
+        );
+        assert!(row.mismatch && !row.suspicious);
+        assert_eq!(row.fixes, vec!["file_modified".to_string()]);
+        let plan = plan(&rows, false);
+        assert_eq!(plan.changes.len(), 1);
+        assert_eq!(plan.changes[0].field, "file_modified");
+        assert_eq!(
+            plan.changes[0].after.as_deref(),
+            Some("2017-07-14T22:51:44")
+        );
+    }
+
+    /// IV-27: the table marks exactly what the preview will change, PNG without a date taken.
+    #[test]
+    fn the_fixes_of_a_row_are_the_changes_of_the_plan() {
+        let (_temp, photos) = folder();
+        let rows = table(&photos);
+        let plan = plan(&rows, true);
+        for row in &rows {
+            let planned: Vec<String> = plan
+                .changes
+                .iter()
+                .filter(|c| c.path == row.path)
+                .map(|c| c.field.clone())
+                .collect();
+            assert_eq!(row.fixes, planned, "{}", row.path);
+        }
+        let png = rows.iter().find(|r| r.path.ends_with(".png")).expect("png");
+        assert!(!png.fixes.contains(&"taken".to_string()));
     }
 
     #[test]

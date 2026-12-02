@@ -118,7 +118,16 @@
     "why_archive": "Step 1. Spiegelmond reads the folder once and remembers the dates, sizes and fingerprints of the photos, so that the tools below work fast. The files are not changed. Next time only new and changed photos are read.",
     "next_choose": "Choose the folder with your photos to begin.",
     "next_read": "Now press \"Read the folder\". Then these tools appear:",
-    "why_journal": "Every change of the tools, with the values before it. \"Undo\" puts them back, also after a restart."
+    "why_journal": "Every change of the tools, with the values before it. \"Undo\" puts them back, also after a restart.",
+    "apply_region": "Apply",
+    "changes": "What changes",
+    "line_trash": "{{name}} → Recycle Bin",
+    "line_date": "{{name}} · {{field}}: {{before}} → {{after}}",
+    "field_taken": "date taken",
+    "field_file_modified": "file date",
+    "line_field": "{{name}} · {{field}}: {{before}} → {{after}}",
+    "applied_so_far_one": "Done so far: {{count, number}} change.",
+    "applied_so_far_other": "Done so far: {{count, number}} changes."
   },
   "units": {
     "b": "B",
@@ -299,7 +308,9 @@
     "season_3": "Autumn",
     "season_4": "Winter",
     "overwrites": "Some of these photos already have a date taken; it will be replaced (you chose them, and it can be undone).",
-    "why": "Finds photos whose date taken is missing or differs from the date in the file name or the file date, and fixes them after a preview. Galleries and phones sort by these dates."
+    "why": "Finds photos whose date taken is missing or differs from the date in the file name or the file date, and fixes them after a preview. Galleries and phones sort by these dates.",
+    "legend": "Highlighted: what the fix changes. A date taken already inside a file is never overwritten; the file date becomes the date in “Should be”.",
+    "table_now": "The table shows the files as they are now; undo is in the journal at the bottom."
   },
   "date_edit": {
     "title": "Date taken",
@@ -364,11 +375,12 @@
     "all_done": "Done. Every batch is in the journal and can be undone (the files come back from the Recycle Bin).",
     "applied_one": "{{count, number}} file moved to the Recycle Bin.",
     "applied_other": "{{count, number}} files moved to the Recycle Bin.",
-    "why": "Finds files that are byte for byte the same. You choose which copies go to the Recycle Bin; one file of every group always stays."
+    "why": "Finds files that are byte for byte the same. You choose which copies go to the Recycle Bin; one file of every group always stays.",
+    "groups_hint": "Copies come in groups, not pairs: a group holds every copy of one file (two or more). Tick “to the bin” on the copies you do not need, then “Preview the deletion” at the bottom of the window; one file of every group always stays."
   },
   "similar": {
     "title": "Similar photos",
-    "threshold": "How similar",
+    "threshold": "Find",
     "find": "Find similar",
     "compare_one": "Compare ({{count, number}} of 2)",
     "compare_other": "Compare ({{count, number}} of 2)",
@@ -379,7 +391,11 @@
     "to_compare": "compare",
     "compare_title": "Compare two frames",
     "compare_keys": "+ / − zoom both, arrows move both, 0 fits, Ctrl+wheel and dragging work too; Esc closes.",
-    "why": "Finds series of nearly the same shots (bursts, retakes). ★ suggests the best frame; nothing is chosen for you."
+    "why": "Finds series of nearly the same shots (bursts, retakes). ★ suggests the best frame; nothing is chosen for you.",
+    "groups_hint": "Similar shots come in groups (a burst, two or more frames). Tick “to the bin” on the frames you do not need, then “Preview the deletion” at the bottom of the window; one frame of every group always stays.",
+    "level_near": "nearly identical shots",
+    "level_similar": "similar shots",
+    "level_loose": "also loosely similar"
   },
   "batch": {
     "title": "Batch processing",
@@ -506,8 +522,8 @@
         "## 2. Dates: check and fix",
         "- Why: phone galleries and many programs sort by the date taken inside the file; photos from WhatsApp, Telegram or old phones often lack it, and copying resets the file date.",
         "- \"Show the dates\": a table with the date taken (EXIF), the date in the file name (IMG_20230512_143000, PXL_…, WhatsApp, Telegram, screenshots) and the file date. Filters: all, mismatches, no date taken.",
-        "- \"Preview the fixes\": a missing date taken is added from the name, the file date is set to the date taken. An existing date taken is never changed; dates in the future or before 1990 are left out unless you tick them.",
-        "- Apply batch by batch with \"Yes, change\". Undo: in the journal of changes.",
+        "- Highlighted cells are what the fix changes. \"Preview the fixes\" (at the bottom of the window) lists every change \"now → after\": a missing date taken is added from the name, the file date is set to the date taken. An existing date taken is never changed; dates in the future or before 1990 are left out unless you tick them.",
+        "- Apply batch by batch with \"Yes, change\"; the table then shows the files as they are. \"Read again\" reads the files anew. Undo: in the journal of changes.",
         "## 3. Dates by hand",
         "- In the dates table tick the photos (or \"Choose all shown\") and choose how: one date for all, a start date with a step (keeps the order), a shift of every date (a camera in another time zone) or an approximate date — a year, a month or a season.",
         "- Preview, then write. For one photo in the viewer: E.",
@@ -517,10 +533,10 @@
         "- If the order on the phone is still wrong: copy the folder as a ZIP and unpack it on the phone.",
         "## 5. Exact duplicates",
         "- \"Find duplicates\": groups of byte-for-byte identical files (the same photo copied several times).",
-        "- In each group one file always stays; you choose which copies go to the Recycle Bin. \"Protect a folder…\" marks folders nothing may be deleted from.",
-        "- \"Preview the deletion\", then the batches. Undo in the journal brings the files back from the Recycle Bin.",
+        "- Copies come in groups, not pairs: a group is every copy of one file. One file of each group always stays; you choose which copies go to the Recycle Bin. \"Protect a folder…\" marks folders nothing may be deleted from.",
+        "- The bar at the bottom of the window shows how many files are chosen: \"Preview the deletion\" lists every file, then the batches. The deleted files leave the list at once; undo in the journal brings them back from the Recycle Bin.",
         "## 6. Similar photos and comparing",
-        "- \"Find similar\": bursts, other sizes, edited copies. \"How similar\" sets how strict the search is.",
+        "- \"Find similar\": bursts, other sizes, edited copies — nearly identical shots, similar shots (the usual choice) or also loosely similar ones.",
         "- ★ marks the best frame (sharpness and exposure) — only a hint, nothing is chosen for deletion automatically.",
         "- Tick two photos and \"Compare\": both side by side, + / − zoom both, arrows move both.",
         "## 7. Batch processing",
@@ -557,7 +573,7 @@
     "unprotect": "Removes the protection of this folder.",
     "dup_choose": "Chosen files go to the Recycle Bin after the preview; the last file of a group cannot be chosen.",
     "dup_preview": "Lists what goes to the Recycle Bin and what stays, before anything moves.",
-    "similar_threshold": "Left: only nearly identical shots; right: also photos that merely look alike.",
+    "similar_threshold": "Nearly identical: bursts and the same photo in another size. Similar: the usual choice. Loosely similar: finds more, check the groups.",
     "similar_find": "Looks for series of similar photos by their thumbnails. Nothing is deleted.",
     "compare": "Shows the two photos ticked \"compare\" side by side, zoomed together.",
     "to_compare": "Tick two photos to compare them side by side.",

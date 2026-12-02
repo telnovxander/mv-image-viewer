@@ -118,7 +118,16 @@
     "why_archive": "Schritt 1. Spiegelmond liest den Ordner einmal ein und merkt sich Daten, Größen und Fingerabdrücke der Fotos, damit die Werkzeuge unten schnell arbeiten. Die Dateien werden nicht geändert. Beim nächsten Mal werden nur neue und geänderte Fotos gelesen.",
     "next_choose": "Wählen Sie zuerst den Ordner mit Ihren Fotos.",
     "next_read": "Klicken Sie jetzt auf „Ordner einlesen“. Danach erscheinen diese Werkzeuge:",
-    "why_journal": "Jede Änderung der Werkzeuge mit den Werten davor. „Rückgängig“ stellt sie wieder her, auch nach einem Neustart."
+    "why_journal": "Jede Änderung der Werkzeuge mit den Werten davor. „Rückgängig“ stellt sie wieder her, auch nach einem Neustart.",
+    "apply_region": "Anwenden",
+    "changes": "Was sich ändert",
+    "line_trash": "{{name}} → Papierkorb",
+    "line_date": "{{name}} · {{field}}: {{before}} → {{after}}",
+    "field_taken": "Aufnahmedatum",
+    "field_file_modified": "Dateidatum",
+    "line_field": "{{name}} · {{field}}: {{before}} → {{after}}",
+    "applied_so_far_one": "Bisher erledigt: {{count, number}} Änderung.",
+    "applied_so_far_other": "Bisher erledigt: {{count, number}} Änderungen."
   },
   "units": {
     "b": "B",
@@ -299,7 +308,9 @@
     "season_3": "Herbst",
     "season_4": "Winter",
     "overwrites": "Einige dieser Fotos haben schon ein Aufnahmedatum; es wird ersetzt (Ihre Wahl, rückgängig machbar).",
-    "why": "Findet Fotos, deren Aufnahmedatum fehlt oder vom Datum im Dateinamen oder vom Dateidatum abweicht, und korrigiert sie nach einer Vorschau. Galerien und Handys sortieren nach diesen Daten."
+    "why": "Findet Fotos, deren Aufnahmedatum fehlt oder vom Datum im Dateinamen oder vom Dateidatum abweicht, und korrigiert sie nach einer Vorschau. Galerien und Handys sortieren nach diesen Daten.",
+    "legend": "Hervorgehoben: was die Korrektur ändert. Ein Aufnahmedatum, das schon in der Datei steht, wird nie überschrieben; das Dateidatum wird zum Datum aus „Soll sein“.",
+    "table_now": "Die Tabelle zeigt die Dateien, wie sie jetzt sind; rückgängig im Protokoll unten."
   },
   "date_edit": {
     "title": "Aufnahmedatum",
@@ -364,11 +375,12 @@
     "all_done": "Fertig. Jeder Teil steht im Protokoll und kann rückgängig gemacht werden (die Dateien kommen aus dem Papierkorb zurück).",
     "applied_one": "{{count, number}} Datei in den Papierkorb verschoben.",
     "applied_other": "{{count, number}} Dateien in den Papierkorb verschoben.",
-    "why": "Findet Dateien, die Byte für Byte gleich sind. Sie wählen, welche Kopien in den Papierkorb gehen; eine Datei jeder Gruppe bleibt immer."
+    "why": "Findet Dateien, die Byte für Byte gleich sind. Sie wählen, welche Kopien in den Papierkorb gehen; eine Datei jeder Gruppe bleibt immer.",
+    "groups_hint": "Kopien kommen in Gruppen, nicht paarweise: Eine Gruppe enthält alle Kopien einer Datei (zwei oder mehr). Haken Sie „in den Papierkorb“ bei den unnötigen Kopien an, dann „Vorschau des Löschens“ unten im Fenster; eine Datei jeder Gruppe bleibt immer."
   },
   "similar": {
     "title": "Ähnliche Fotos",
-    "threshold": "Wie ähnlich",
+    "threshold": "Suchen",
     "find": "Ähnliche suchen",
     "compare_one": "Vergleichen ({{count, number}} von 2)",
     "compare_other": "Vergleichen ({{count, number}} von 2)",
@@ -379,7 +391,11 @@
     "to_compare": "vergleichen",
     "compare_title": "Zwei Bilder vergleichen",
     "compare_keys": "+ / − zoomen beide, Pfeile verschieben beide, 0 passt ein, Strg+Rad und Ziehen gehen auch; Esc schließt.",
-    "why": "Findet Serien fast gleicher Aufnahmen (Serienbilder, Wiederholungen). ★ schlägt das beste Bild vor; nichts wird für Sie ausgewählt."
+    "why": "Findet Serien fast gleicher Aufnahmen (Serienbilder, Wiederholungen). ★ schlägt das beste Bild vor; nichts wird für Sie ausgewählt.",
+    "groups_hint": "Ähnliche Aufnahmen kommen in Gruppen (eine Serie, zwei oder mehr Bilder). Haken Sie „in den Papierkorb“ bei den unnötigen an, dann „Vorschau des Löschens“ unten im Fenster; ein Bild jeder Gruppe bleibt immer.",
+    "level_near": "fast gleiche Aufnahmen",
+    "level_similar": "ähnliche Aufnahmen",
+    "level_loose": "auch entfernt ähnliche"
   },
   "batch": {
     "title": "Stapelverarbeitung",
@@ -506,8 +522,8 @@
         "## 2. Daten: prüfen und korrigieren",
         "- Wozu: Handy-Galerien und viele Programme sortieren nach dem Aufnahmedatum in der Datei; Fotos aus WhatsApp, Telegram oder alten Handys haben es oft nicht, und Kopieren setzt das Dateidatum zurück.",
         "- „Daten anzeigen“: eine Tabelle mit dem Aufnahmedatum (EXIF), dem Datum im Dateinamen (IMG_20230512_143000, PXL_…, WhatsApp, Telegram, Screenshots) und dem Dateidatum. Filter: alle, Abweichungen, ohne Aufnahmedatum.",
-        "- „Vorschau der Korrekturen“: ein fehlendes Aufnahmedatum kommt aus dem Namen, das Dateidatum wird auf das Aufnahmedatum gesetzt. Ein vorhandenes Aufnahmedatum ändert sich nie; Daten in der Zukunft oder vor 1990 bleiben weg, außer Sie haken sie an.",
-        "- Stapel für Stapel mit „Ja, ändern“ anwenden. Rückgängig: im Protokoll der Änderungen.",
+        "- Hervorgehobene Zellen sind, was die Korrektur ändert. „Vorschau der Korrekturen“ (unten im Fenster) listet jede Änderung „jetzt → danach“: Ein fehlendes Aufnahmedatum kommt aus dem Namen, das Dateidatum wird auf das Aufnahmedatum gesetzt. Ein vorhandenes Aufnahmedatum wird nie geändert; Daten in der Zukunft oder vor 1990 bleiben weg, außer Sie haken sie an.",
+        "- Teil für Teil mit „Ja, ändern“ anwenden; die Tabelle zeigt danach die Dateien, wie sie sind. „Neu lesen“ liest die Dateien neu. Rückgängig: im Protokoll der Änderungen.",
         "## 3. Daten von Hand",
         "- In der Datentabelle die Fotos anhaken (oder „Alle angezeigten wählen“) und wählen, wie: ein Datum für alle, ein Startdatum mit Schritt (die Reihenfolge bleibt), eine Verschiebung aller Daten (Kamera in einer anderen Zeitzone) oder ein ungefähres Datum — Jahr, Monat oder Jahreszeit.",
         "- Vorschau, dann schreiben. Für ein Foto im Betrachter: E.",
@@ -517,10 +533,10 @@
         "- Stimmt die Reihenfolge auf dem Handy trotzdem nicht: den Ordner als ZIP kopieren und auf dem Handy entpacken.",
         "## 5. Exakte Duplikate",
         "- „Duplikate suchen“: Gruppen von Byte für Byte gleichen Dateien (dasselbe Foto mehrmals kopiert).",
-        "- In jeder Gruppe bleibt immer eine Datei; Sie wählen, welche Kopien in den Papierkorb gehen. „Ordner schützen…“ markiert Ordner, aus denen nichts gelöscht werden darf.",
-        "- „Vorschau des Löschens“, dann die Stapel. Rückgängig im Protokoll holt die Dateien aus dem Papierkorb zurück.",
+        "- Kopien kommen in Gruppen, nicht paarweise: Eine Gruppe sind alle Kopien einer Datei. Eine Datei jeder Gruppe bleibt immer; Sie wählen, welche Kopien in den Papierkorb gehen. „Ordner schützen…“ markiert Ordner, aus denen nichts gelöscht werden darf.",
+        "- Die Leiste unten im Fenster zeigt, wie viele Dateien gewählt sind: „Vorschau des Löschens“ listet jede Datei auf, dann die Teile. Gelöschte Dateien verschwinden sofort aus der Liste; Rückgängig im Protokoll holt sie aus dem Papierkorb zurück.",
         "## 6. Ähnliche Fotos und Vergleich",
-        "- „Ähnliche suchen“: Serienbilder, andere Größen, bearbeitete Kopien. „Wie ähnlich“ bestimmt, wie streng die Suche ist.",
+        "- „Ähnliche finden“: Serien, andere Größen, bearbeitete Kopien — fast gleiche Aufnahmen, ähnliche (die übliche Wahl) oder auch entfernt ähnliche.",
         "- ★ markiert das beste Bild (Schärfe und Belichtung) — nur ein Hinweis, nichts wird automatisch zum Löschen gewählt.",
         "- Zwei Fotos anhaken und „Vergleichen“: beide nebeneinander, + / − zoomt beide, Pfeile verschieben beide.",
         "## 7. Stapelverarbeitung",
@@ -557,7 +573,7 @@
     "unprotect": "Hebt den Schutz dieses Ordners auf.",
     "dup_choose": "Gewählte Dateien gehen nach der Vorschau in den Papierkorb; die letzte Datei einer Gruppe lässt sich nicht wählen.",
     "dup_preview": "Listet, was in den Papierkorb geht und was bleibt, bevor etwas verschoben wird.",
-    "similar_threshold": "Links: nur fast gleiche Aufnahmen; rechts: auch nur ähnlich aussehende Fotos.",
+    "similar_threshold": "Fast gleich: Serien und dasselbe Foto in anderer Größe. Ähnlich: die übliche Wahl. Entfernt ähnlich: findet mehr, Gruppen prüfen.",
     "similar_find": "Sucht Serien ähnlicher Fotos anhand ihrer Miniaturen. Nichts wird gelöscht.",
     "compare": "Zeigt die zwei mit „vergleichen“ markierten Fotos nebeneinander, gemeinsam gezoomt.",
     "to_compare": "Zwei Fotos anhaken, um sie nebeneinander zu vergleichen.",
