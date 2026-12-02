@@ -2,12 +2,17 @@ import { ImageOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { thumbUrl, type FolderEntry } from "../lib/backend";
-import { CELL, centeredScroll, visibleRange } from "../lib/strip";
+import { CELL, centeredScroll, followScroll, visibleRange } from "../lib/strip";
 
 interface FilmstripProps {
   entries: FolderEntry[];
   index: number;
   onChoose: (index: number) => void;
+}
+
+/** The folder part of a path (either separator). */
+function folderOf(path: string): string {
+  return path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")));
 }
 
 /** One thumbnail; a file that cannot be shown gets a placeholder (a failed request is retried
@@ -21,7 +26,7 @@ function Thumb({ entry }: { entry: FolderEntry }) {
   );
 }
 
-/** T: the thumbnails of the folder along the bottom, the current one lit and in the middle. */
+/** T: the thumbnails of the folder along the bottom, the current one lit and kept in view. */
 export function Filmstrip({ entries, index, onChoose }: FilmstripProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
@@ -37,12 +42,26 @@ export function Filmstrip({ entries, index, onChoose }: FilmstripProps) {
     return () => observer.disconnect();
   }, []);
 
-  // The current image moves to the middle.
+  // When the strip appears or the folder changes, the current image starts in the middle; after
+  // that the strip follows it like FastStone's (IV-28): still while the current one and its
+  // neighbours are in view, a glide of one cell past an edge, a jump only for a far move.
+  // A re-read of the same folder (a deleted file, a refresh) keeps the place; only another folder
+  // starts over.
+  const shownFolder = useRef<string | null>(null);
+  const folder = folderOf(entries[0]?.path ?? "");
   useEffect(() => {
     const strip = ref.current;
     if (!strip) return;
-    strip.scrollTo({ left: centeredScroll(index, strip.clientWidth, entries.length), behavior: "instant" });
-  }, [index, entries.length]);
+    if (shownFolder.current !== folder) {
+      shownFolder.current = folder;
+      strip.scrollTo({ left: centeredScroll(index, strip.clientWidth, entries.length), behavior: "instant" });
+      return;
+    }
+    const { left, far } = followScroll(index, strip.scrollLeft, strip.clientWidth, entries.length);
+    if (Math.abs(left - strip.scrollLeft) < 1) return;
+    const still = far || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    strip.scrollTo({ left, behavior: still ? "instant" : "smooth" });
+  }, [index, entries.length, folder]);
 
   const [first, last] = visibleRange(view.left, view.width, entries.length);
   const cells = [];
