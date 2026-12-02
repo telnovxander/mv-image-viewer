@@ -36,3 +36,31 @@ describe("an installed copy (MV-14)", () => {
     }
   });
 });
+
+// IV-26: the finish page's PATH box was one line high and cut its two-line German and Russian text.
+describe("the boxes of the finish page (IV-26)", () => {
+  const show = installer.match(/Function IvFinishShow[\s\S]*?FunctionEnd/)?.[0] ?? "";
+
+  it("the PATH box gets two lines, for every installer, before anything can return", () => {
+    const resize = show.indexOf("SetWindowPos(p $mui.FinishPage.ShowReadme");
+    expect(resize).toBeGreaterThan(0);
+    expect(show).toMatch(/IntOp \$9 \$6 \* 2/);
+    expect(resize).toBeLessThan(show.indexOf("Return"));
+  });
+
+  it("the Default apps box sits under the two lines and has two lines itself", () => {
+    expect(show).toMatch(/IntOp \$7 \$3 \+ \$9/);
+    expect(show).toMatch(/NSD_CreateCheckbox\} \$2 \$7 \$8 \$9 "\$\(ivMakeDefault\)"/);
+  });
+
+  it("no text of the two boxes needs more than two lines in any language", () => {
+    // The box is about 50 characters wide in Segoe UI 8 pt (the German PATH text wrapped after 50).
+    for (const [name, file] of [["English", english], ["German", german], ["Russian", russian]] as const) {
+      for (const key of ["ivAddToPath", "ivMakeDefault"]) {
+        const text = new RegExp(`^LangString ${key} \\S+ "([^"]*)"`, "m").exec(file)?.[1] ?? "";
+        expect(text.length, `${name} ${key}`).toBeGreaterThan(10);
+        expect(text.length, `${name} ${key}: ${text}`).toBeLessThanOrEqual(90);
+      }
+    }
+  });
+});

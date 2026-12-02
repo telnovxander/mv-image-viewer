@@ -33,7 +33,6 @@
     "restore_failed": "The file could not be brought back from the Recycle Bin; restore it there: {{path}}",
     "restore_occupied": "Another file now has this name, nothing was overwritten; the deleted one stays in the Recycle Bin: {{path}}",
     "copy_failed": "This image cannot be copied: {{path}}",
-    "open_with_failed": "The “Open with” window of Windows could not be shown: {{path}}",
     "index_failed": "The index of the photo archive could not be read or written: {{path}}",
     "cancelled": "Stopped: {{path}}",
     "picture_changed": "The change would have altered the picture; the file was kept as it was: {{path}}",
@@ -169,9 +168,8 @@
     "mode": "Switch between Sichel and Vollmond",
     "help": "These keyboard shortcuts",
     "close": "Close a dialog · leave full screen",
-    "fit_width": "Fit to the width",
     "double_click": "Fit ↔ 100 % at the click",
-    "pan": "Move an enlarged image",
+    "pan": "Move an enlarged image (← → always browse)",
     "write_rotation": "Write the view rotation into the file (with a preview)",
     "background": "Background behind the image: theme · black · checkerboard",
     "edit_date": "Set the date taken by hand (preview, undo)",
@@ -229,7 +227,6 @@
     "copy_image": "Copy the image",
     "copy_path": "Copy the path",
     "reveal": "Show in Explorer",
-    "open_with": "Open with…",
     "delete": "Delete to the Recycle Bin",
     "slideshow": "Start the slideshow",
     "slideshow_stop": "Stop the slideshow",
@@ -247,7 +244,9 @@
     "path_done": "Path copied"
   },
   "strip": {
-    "label": "Thumbnails of the folder"
+    "label": "Thumbnails of the folder",
+    "show": "Show the thumbnails (T)",
+    "hide": "Hide the thumbnails (T)"
   },
   "dates": {
     "title": "Dates",
@@ -304,7 +303,7 @@
   },
   "date_edit": {
     "title": "Date taken",
-    "open": "Change the date taken (D)",
+    "open": "Change the date taken (E)",
     "kind": "Kind of date",
     "exact": "Exact",
     "approximate": "Approximate",
@@ -440,26 +439,26 @@
       "title": "Viewing photos",
       "lines": [
         "## Opening",
-        "- Double-click a photo in Explorer, use \"Open with → Spiegelmond\", drag a file onto the window, or press Ctrl+O (the folder button at the top left).",
+        "- Double-click a photo in Explorer, drag a file onto the window, or press Ctrl+O (the folder button at the top left).",
         "- The other images of the same folder are listed in the background; the order (name, date modified, date taken) is in the settings.",
         "## Browsing",
-        "- ← → or PgUp PgDn — previous and next, Home and End — first and last image. At the ends a short hint appears, there is no wrap-around.",
+        "- ← → or PgUp PgDn — previous and next, Home and End — first and last image, also while the photo is enlarged (the next one opens whole). At the ends a short hint appears, there is no wrap-around.",
         "- The mouse wheel browses while the photo fits the window.",
         "- The arrows at the left and right edges of the window do the same with the mouse.",
-        "- T shows the film strip of thumbnails at the bottom; a click goes to that photo.",
+        "- Thumbnails: move the mouse to the bottom of the window — the button in the middle shows the film strip; the same button on top of the strip (or T) hides it. A click on a thumbnail goes to that photo.",
         "## Zoom and moving",
         "- Ctrl+wheel (or a touchpad pinch) zooms to the mouse pointer, Ctrl+plus and Ctrl+minus — and the magnifier buttons in the top bar — to the centre. The wheel without Ctrl turns to the next photo.",
         "- Ctrl+click zooms one step in at the clicked point, Ctrl+Alt+click one step out.",
-        "- Double-click switches between \"whole photo\" and 100 % at the clicked point. 1 — 100 %, W — as wide as the window, Ctrl+0 — whole photo.",
-        "- An enlarged photo is moved by dragging with the mouse or with the arrow keys.",
+        "- Double-click switches between \"whole photo\" and 100 % at the clicked point. 1 — 100 %, Ctrl+0 — whole photo.",
+        "- An enlarged photo is moved by dragging with the mouse or with W A S D (up, left, down, right; ↑ ↓ work too). The shortcut letters work on any keyboard layout.",
         "## The top bar and the arrows",
-        "The top bar appears when you move the mouse and hides two seconds after it stops; it stays while the mouse is over it, while a menu or a window is open, and on the empty screen. The side arrows ‹ › appear only when the mouse is near the left or right edge of the window. Browsing (keys, wheel, arrows) and every slideshow step hide both at once.",
+        "The pin button at the right of the top bar keeps the bar in view. Unpinned, the bar shows only while the mouse is at the top of the window (also in full screen); it stays while a menu or a window is open and on the empty screen. The choice is remembered. The side arrows ‹ › appear only when the mouse is near the left or right edge of the window.",
         "## Rotating",
-        "- R and Shift+R turn the photo right and left for viewing only; the file stays as it is.",
+        "- R and Shift+R turn the photo right and left for viewing only, for example a photo taken sideways whose camera did not record the orientation; the file stays as it is.",
         "- Ctrl+S writes the rotation into the file, after a preview \"now → after\". Only the orientation tag changes; the picture stays exactly the same, and it can be undone.",
         "## Information about the photo",
         "- I opens the information panel: size, resolution, date taken, camera, lens, exposure, location with a link to the map.",
-        "- D changes the date taken of the current photo (with a preview; it can be undone).",
+        "- E changes the date taken of the current photo (with a preview; it can be undone).",
         "## Slideshow",
         "- Space, the ▶ button in the top bar or \"Start the slideshow\" in the right-click menu. The interval is in the settings; it stops on the last photo, Space or Esc stops it earlier.",
         "- Full screen: F11 (or F), the ⤢ button in the top bar or \"Full screen\" in the right-click menu; a hint says how to leave. Esc, F11 or the same button leave it; during a slideshow the first Esc stops the slideshow and full screen stays. Double click stays fit ↔ 100 %. B changes the background behind the photo (theme, black, checkerboard).",
@@ -467,7 +466,7 @@
         "- Delete moves the photo to the Recycle Bin and shows the next one; Ctrl+Z right after brings it back.",
         "- Spiegelmond deletes only to the Recycle Bin. Shift+Delete does not delete; where there is no Recycle Bin (USB sticks, network folders) deleting is not possible.",
         "## Copying and other programs",
-        "- Ctrl+C copies the picture, Ctrl+Shift+C its path. The right-click menu also has \"Show in Explorer\" and \"Open with…\".",
+        "- Ctrl+C copies the picture, Ctrl+Shift+C its path. The right-click menu also has \"Show in Explorer\".",
         "## Formats",
         "- JPEG, PNG, GIF (animated too), WebP, AVIF, BMP, TIFF, HEIC/HEIF (iPhone photos) and camera RAW (DNG, CR2, CR3, NEF, ARW, ORF, RW2 and others — their built-in preview is shown).",
         "- The installer asks which formats Spiegelmond opens; to make Spiegelmond the default program, tick the box on the installer's last page or press \"Make Spiegelmond the default…\" in the settings: Windows Settings open at Spiegelmond, choose \"Set default\" there. Windows does not let a program do this by itself."
@@ -479,7 +478,7 @@
         "Spiegelmond has two modes. The button with the moon at the top left (or Ctrl+M) switches between them; the choice is remembered.",
         "## Sichel — the light viewer",
         "- For looking at photos: opens at once, browsing, zoom, rotation, slideshow, information, Recycle Bin.",
-        "- Sichel never changes your files on its own. The only changes are the ones you ask for: Delete (to the Recycle Bin), Ctrl+S (rotation into the file), D (date taken).",
+        "- Sichel never changes your files on its own. The only changes are the ones you ask for: Delete (to the Recycle Bin), Ctrl+S (rotation into the file), E (date taken).",
         "## Vollmond — tools for a photo archive",
         "- Everything Sichel can do, plus the Tools button (the wrench, amber) next to the mode switch.",
         "- The Tools window works with a whole folder: reading the folder, dates, preparing photos for the phone, exact duplicates, similar photos, batch processing, the journal of changes. Every tool says under its title what it is for; every button explains itself when you point at it or reach it with Tab.",
@@ -511,7 +510,7 @@
         "- Apply batch by batch with \"Yes, change\". Undo: in the journal of changes.",
         "## 3. Dates by hand",
         "- In the dates table tick the photos (or \"Choose all shown\") and choose how: one date for all, a start date with a step (keeps the order), a shift of every date (a camera in another time zone) or an approximate date — a year, a month or a season.",
-        "- Preview, then write. For one photo in the viewer: D.",
+        "- Preview, then write. For one photo in the viewer: E.",
         "## 4. Videos and \"Prepare for the phone\"",
         "- The dates tools also handle videos (MP4, MOV, M4V, 3GP): only their creation time inside the file is written, the video data stays the same.",
         "- \"Prepare for the phone\" before copying a folder to the phone: the report says what would land on the wrong day and fixes what it can (date taken from the name, file dates). Files with no date at all need one by hand.",
@@ -585,5 +584,9 @@
     "manual_shift": "How far to move the dates taken, e.g. −1 hour after a wrong camera clock.",
     "approx_year": "The year of the photos when the exact date is unknown (an old scan).",
     "approx_part": "The part of the year; the date is set to its middle."
+  },
+  "topbar": {
+    "pin": "Pin the bar: always visible",
+    "unpin": "Unpin the bar: shown only while the mouse is at the top"
   }
 }

@@ -2,15 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localizeKeys } from "../lib/hotkeys";
 
-export type ImageAction = "slideshow" | "fullscreen" | "copy_image" | "copy_path" | "reveal" | "open_with" | "delete";
+export type ImageAction = "slideshow" | "fullscreen" | "copy_image" | "copy_path" | "reveal" | "delete";
 
-const ITEMS: readonly { action: ImageAction; keys: string }[] = [
+/** The items of the menu; IV-26: no "Open with…" (Alex: not needed). */
+export const IMAGE_MENU_ITEMS: readonly { action: ImageAction; keys: string }[] = [
   { action: "slideshow", keys: "Space" },
   { action: "fullscreen", keys: "F11" },
   { action: "copy_image", keys: "Ctrl+C" },
   { action: "copy_path", keys: "Ctrl+Shift+C" },
   { action: "reveal", keys: "" },
-  { action: "open_with", keys: "" },
   { action: "delete", keys: "Delete" },
 ];
 
@@ -29,7 +29,7 @@ interface ImageMenuProps {
 /** The right-click menu of the image (IV-07): the same actions as the keys. */
 export function ImageMenu({ x, y, slideshow, canSlideshow, fullscreen, onChoose, onClose }: ImageMenuProps) {
   const { t } = useTranslation();
-  const items = ITEMS.filter((item) => item.action !== "slideshow" || canSlideshow);
+  const items = IMAGE_MENU_ITEMS.filter((item) => item.action !== "slideshow" || canSlideshow);
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x, y });
   const [focused, setFocused] = useState(0);

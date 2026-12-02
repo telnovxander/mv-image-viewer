@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GalleryHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
@@ -19,12 +19,13 @@ import { WriteRotationDialog } from "./components/WriteRotationDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ToolsDialog } from "./components/ToolsDialog";
 import { TopBar } from "./components/TopBar";
-import { applyBatch, undoPlan, applyRotation, copyImage, copyPath, exifOf, heifAvailable, openWith, restoreFile, revealFile, trashFile, type Trashed, imageUrl, inTauri, initialPath, isBackendError, listFolder, openImage, openMap, pathUrl, planRotation, undoRotation, type ExifInfo, type FolderEntry, type ImageFile, type JournalEntry, type OrientationPlan } from "./lib/backend";
+import { applyBatch, undoPlan, applyRotation, copyImage, copyPath, exifOf, heifAvailable, restoreFile, revealFile, trashFile, type Trashed, imageUrl, inTauri, initialPath, isBackendError, listFolder, openImage, openMap, pathUrl, planRotation, undoRotation, type ExifInfo, type FolderEntry, type ImageFile, type JournalEntry, type OrientationPlan } from "./lib/backend";
 import { requestZoom } from "./lib/pagezoom";
 import { rotate, type Rotation, type Size } from "./lib/zoom";
+import { letterOf } from "./lib/keys";
 import { afterRemoval, relocate, step, type Edge } from "./lib/browse";
 import { ImageCache, neighbours } from "./lib/preload";
-import { CHROME_HIDE_MS, chromeVisible, edgeAt, escapeStep, FULLSCREEN_HINT_MS, movedFrom, type Point } from "./lib/chrome";
+import { atBottom, atTop, CHROME_HIDE_MS, chromeVisible, edgeAt, escapeStep, FULLSCREEN_HINT_MS, movedFrom, type Point } from "./lib/chrome";
 import { DECODED_EXTENSIONS, isHeif, WEB_EXTENSIONS } from "./lib/formats";
 import { BACKGROUNDS, loadSettings, saveSettings, type Settings, type SortOrder } from "./lib/settings";
 import { applyAppearance, resolveTheme, toggleMode } from "./lib/theme";
@@ -103,6 +104,12 @@ export function App() {
   const fullscreenHintTimer = useRef<number | undefined>(undefined);
   /** IV-23: the side whose arrow the mouse near the edge calls up, and the arrow with the keyboard focus. */
   const [nearEdge, setNearEdge] = useState<-1 | 1 | null>(null);
+  /** IV-26: the mouse is at the top (an unpinned bar shows) or near the bottom (the thumbnails button). */
+  const [nearTop, setNearTop] = useState(false);
+  const [nearBottom, setNearBottom] = useState(false);
+  /** IV-26: the mouse is over the film strip or the thumbnails button. */
+  const [overStrip, setOverStrip] = useState(false);
+  const [stripFocus, setStripFocus] = useState(false);
   const [arrowFocus, setArrowFocus] = useState<-1 | 1 | null>(null);
   const [slideshow, setSlideshow] = useState(false);
   const [plan, setPlan] = useState<OrientationPlan | null>(null);
@@ -439,8 +446,7 @@ export function App() {
       if (action === "copy_image") void copyCurrent();
       else if (action === "copy_path") void copyCurrentPath();
       else if (action === "delete") void deleteCurrent();
-      else if (action === "reveal") revealFile(image.path).catch((e: unknown) => setError(errorText(e, image.path)));
-      else openWith(image.path).catch((e: unknown) => setError(errorText(e, image.path)));
+      else revealFile(image.path).catch((e: unknown) => setError(errorText(e, image.path)));
     },
     [copyCurrent, copyCurrentPath, deleteCurrent, errorText, image, toggleFullscreen, toggleSlideshow],
   );
@@ -468,6 +474,8 @@ export function App() {
         return;
       }
       if (event.defaultPrevented) return;
+      // IV-26: letters by their place on the keyboard when the layout is not Latin (lib/keys.ts).
+      const letter = letterOf(event);
       if (event.key === "Delete" && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         // Shift+Delete means "past the Recycle Bin" in Windows: Spiegelmond never does that.
@@ -484,7 +492,7 @@ export function App() {
         }
       }
       if (!event.ctrlKey && !event.altKey && !(event.target instanceof HTMLSelectElement)) {
-        if (event.key === "F11" || event.key === "f" || event.key === "F") {
+        if (event.key === "F11" || letter === "f") {
           event.preventDefault();
           void toggleFullscreen();
           return;
@@ -502,35 +510,36 @@ export function App() {
           toggleSlideshow();
           return;
         }
-        if (event.key === "b" || event.key === "B") {
+        if (letter === "b") {
           event.preventDefault();
           update((s) => ({ background: BACKGROUNDS[(BACKGROUNDS.indexOf(s.background) + 1) % BACKGROUNDS.length] }));
           return;
         }
-        if ((event.key === "d" || event.key === "D") && image && inTauri) {
-          // IV-15: the date of the current photo by hand (also the button in the I panel).
+        if (letter === "e" && image && inTauri) {
+          // IV-15: the date of the current photo by hand (also the button in the I panel); E since
+          // IV-26 (D moves an enlarged image, W A S D).
           event.preventDefault();
           setDialog((current) => current ?? "date");
           return;
         }
-        if (event.key === "t" || event.key === "T") {
+        if (letter === "t") {
           event.preventDefault();
           update((s) => ({ thumbnails: !s.thumbnails }));
           return;
         }
-        if (event.key === "i" || event.key === "I") {
+        if (letter === "i") {
           event.preventDefault();
           setInfoOpen((open) => !open);
           return;
         }
-        if (event.key === "r" || event.key === "R") {
+        if (letter === "r") {
           event.preventDefault();
           setRotation((r) => rotate(r, !event.shiftKey));
           return;
         }
       }
       if (!event.ctrlKey || event.altKey) return;
-      const key = event.key.toLowerCase();
+      const key = letter;
       if (key === "z" && !event.shiftKey) {
         event.preventDefault();
         void undoDelete();
@@ -569,6 +578,8 @@ export function App() {
     if (!movedFrom(lastPointer.current, event.clientX, event.clientY)) return;
     lastPointer.current = { x: event.clientX, y: event.clientY };
     setNearEdge(edgeAt(event.clientX, window.innerWidth));
+    setNearTop(atTop(event.clientY));
+    setNearBottom(atBottom(event.clientY, window.innerHeight));
     setRecentlyMoved(true);
     window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => setRecentlyMoved(false), CHROME_HIDE_MS);
@@ -600,7 +611,8 @@ export function App() {
   }, [image]);
 
   const visible = chromeVisible({
-    recentlyMoved,
+    pinned: settings.barPinned,
+    nearTop,
     overBar: mouseOnBar || keyOnBar,
     dialogOpen: dialog !== null,
     menuOpen: menu !== null || helpMenuOpen,
@@ -614,10 +626,22 @@ export function App() {
     }
   };
   const arrows = image !== null && entries.length > 1;
+  // The mouse pointer hides when the mouse rests over the photo (the bars may stay, IV-26).
+  const idle = !recentlyMoved && image !== null && dialog === null && menu === null && !helpMenuOpen && !mouseOnBar;
+  const toggleThumbnails = () => update((s) => ({ thumbnails: !s.thumbnails }));
+  const stripButton = entries.length > 1 && (nearBottom || overStrip || stripFocus);
   const toggle = () => update((s) => ({ mode: toggleMode(s.mode) }));
 
   return (
-    <div className={`app stage stage--${settings.background}${visible ? "" : " app--idle"}`} onMouseMove={onMouseMove} onMouseLeave={() => setNearEdge(null)}>
+    <div
+      className={`app stage stage--${settings.background}${idle ? " app--idle" : ""}`}
+      onMouseMove={onMouseMove}
+      onMouseLeave={() => {
+        setNearEdge(null);
+        setNearTop(false);
+        setNearBottom(false);
+      }}
+    >
       <TopBar
         mode={settings.mode}
         visible={visible}
@@ -637,6 +661,8 @@ export function App() {
         onLanguage={changeLanguage}
         onHover={setMouseOnBar}
         onKeyboardFocus={setKeyOnBar}
+        pinned={settings.barPinned}
+        onPin={() => update((s) => ({ barPinned: !s.barPinned }))}
       />
       <main
         className="viewer"
@@ -678,7 +704,30 @@ export function App() {
           </div>
         )}
         {settings.thumbnails && entries.length > 0 && (
-          <Filmstrip entries={entries} index={index} onChoose={(at) => at !== index && void browseTo(at, at > index ? 1 : -1)} />
+          <div className="filmstrip-holder" onMouseEnter={() => setOverStrip(true)} onMouseLeave={() => setOverStrip(false)}>
+            <Filmstrip entries={entries} index={index} onChoose={(at) => at !== index && void browseTo(at, at > index ? 1 : -1)} />
+          </div>
+        )}
+        {entries.length > 1 && (
+          // IV-26: thumbnails are found without the help: near the bottom a button shows the strip;
+          // on top of the strip the same button hides it (T does both).
+          <button
+            type="button"
+            className={`strip-toggle${settings.thumbnails ? " strip-toggle--open" : ""}${stripButton ? " strip-toggle--visible" : ""}`}
+            tabIndex={stripButton || visible ? 0 : -1}
+            title={t(settings.thumbnails ? "strip.hide" : "strip.show")}
+            aria-label={t(settings.thumbnails ? "strip.hide" : "strip.show")}
+            aria-pressed={settings.thumbnails}
+            onClick={toggleThumbnails}
+            onDoubleClick={(event) => event.stopPropagation()}
+            onMouseEnter={() => setOverStrip(true)}
+            onMouseLeave={() => setOverStrip(false)}
+            onFocus={(event) => setStripFocus(event.currentTarget.matches(":focus-visible"))}
+            onBlur={() => setStripFocus(false)}
+          >
+            <GalleryHorizontal size={16} aria-hidden="true" />
+            {settings.thumbnails ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}
+          </button>
         )}
         {arrows &&
           ([-1, 1] as const).map((direction) => (

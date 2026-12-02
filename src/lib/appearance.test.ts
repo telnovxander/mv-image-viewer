@@ -29,6 +29,7 @@ describe("parseSettings", () => {
       cacheMb: 512,
       slideSeconds: 4,
       thumbnails: false,
+      barPinned: true,
       protectedFolders: [],
       batchPresets: [],
     });
@@ -47,5 +48,13 @@ describe("parseSettings", () => {
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings("{not json")).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('{"theme":"pink","mode":42,"background":"plaid"}')).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe("the pin of the top bar (IV-26)", () => {
+  it("is pinned by default and remembers being unpinned", () => {
+    expect(parseSettings(null).barPinned).toBe(true);
+    expect(parseSettings(JSON.stringify({ barPinned: false })).barPinned).toBe(false);
+    expect(parseSettings(JSON.stringify({ barPinned: "no" })).barPinned).toBe(true);
   });
 });

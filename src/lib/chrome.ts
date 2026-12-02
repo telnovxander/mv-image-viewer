@@ -1,18 +1,24 @@
-// The bars over the image (the top bar and the side arrows, IV-20) follow one rule:
+// The bars over the image follow one rule:
 //
-// - the top bar appears when the mouse moves and hides again CHROME_HIDE_MS after it stops;
+// - IV-26: the top bar has a pin. Pinned (the default), it is always in view; unpinned, it shows
+//   only while the mouse is at the top of the window (TOP_ZONE) or over the bar itself — also in
+//   full screen. The choice is a setting (`barPinned`);
 // - the side arrows (IV-23) appear only while the mouse is near the left or right edge
 //   (EDGE_ZONE), over the arrow; a move in the middle of the photo does not show them;
-// - browsing (keys, wheel, the side arrows) and every slideshow step hide them at once;
-// - they stay while the mouse is over them, while a button on them has the keyboard focus, while a
-//   menu or a dialog is open, and on the empty screen.
+// - IV-26: the thumbnails button appears while the mouse is near the bottom (BOTTOM_ZONE) or over
+//   the film strip: it shows the strip, and on top of the strip it hides it again;
+// - the bars stay while a button on them has the keyboard focus, while a menu or a dialog is
+//   open, and on the empty screen.
 //
+// The mouse pointer hides CHROME_HIDE_MS after the mouse stops (nothing else depends on it).
 // IV/PROJECT.md, "Внешний вид"; the "?" help describes the same rule.
 export const CHROME_HIDE_MS = 2000;
 
 export interface ChromeState {
-  /** The mouse moved within the last CHROME_HIDE_MS and nothing was browsed since. */
-  recentlyMoved: boolean;
+  /** IV-26: the top bar is pinned and always in view. */
+  pinned: boolean;
+  /** IV-26: the mouse is at the top of the window, where the bar is. */
+  nearTop: boolean;
   /** The mouse is over a bar or an arrow, or one of their buttons has the keyboard focus. */
   overBar: boolean;
   dialogOpen: boolean;
@@ -22,8 +28,26 @@ export interface ChromeState {
   empty: boolean;
 }
 
+/** Whether the top bar is in view. */
 export function chromeVisible(state: ChromeState): boolean {
-  return state.empty || state.dialogOpen || state.menuOpen || state.overBar || state.recentlyMoved;
+  return state.pinned || state.nearTop || state.empty || state.dialogOpen || state.menuOpen || state.overBar;
+}
+
+/** How near the top edge the mouse brings up an unpinned top bar, in pixels (IV-26). */
+export const TOP_ZONE = 48;
+
+/** Whether the mouse at height y is where the top bar is (IV-26). */
+export function atTop(y: number, zone = TOP_ZONE): boolean {
+  return y >= 0 && y < zone;
+}
+
+/** How near the bottom edge the mouse brings up the thumbnails button, in pixels (IV-26). */
+export const BOTTOM_ZONE = 96;
+
+/** Whether the mouse at height y is near the bottom of a window `height` high (IV-26). */
+export function atBottom(y: number, height: number, zone = BOTTOM_ZONE): boolean {
+  if (height <= 0) return false;
+  return y > height - Math.min(zone, height / 3);
 }
 
 export interface Point {

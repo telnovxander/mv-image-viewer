@@ -316,22 +316,6 @@ fn reveal_file(app: tauri::AppHandle, path: String) -> Result<(), IvError> {
         .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new(&path)))
 }
 
-/// "Open with": Windows' dialog to choose a program, owned by Spiegelmond's window.
-#[tauri::command]
-async fn open_with(window: tauri::WebviewWindow, path: String) -> Result<(), IvError> {
-    #[cfg(windows)]
-    let owner = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
-    #[cfg(not(windows))]
-    let owner = {
-        let _ = &window;
-        0
-    };
-    let file = PathBuf::from(&path);
-    tauri::async_runtime::spawn_blocking(move || iv_core::open_with::choose_program(&file, owner))
-        .await
-        .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new(&path)))?
-}
-
 /// Long Vollmond jobs that can be stopped: their cancel flags by id (IV-13).
 #[derive(Default)]
 struct Jobs(std::sync::Arc<Mutex<JobMap>>);
@@ -797,7 +781,6 @@ pub fn run() {
             copy_image,
             copy_path,
             reveal_file,
-            open_with,
             index_folder,
             cancel_job,
             vollmond_operations,

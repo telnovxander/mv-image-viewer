@@ -571,19 +571,26 @@ Var AppStartMenuFolder
 Var IvBoxDefault
 Function IvFinishShow
   StrCpy $IvBoxDefault ""
-  ${If} $IvFmtJpeg$IvFmtPng$IvFmtGif$IvFmtWebp$IvFmtBmp$IvFmtAvif$IvFmtTiff$IvFmtHeic$IvFmtRaw == "000000000"
-    Return
-  ${EndIf}
-  ; Right under the PATH box, whatever size MUI gave it: its place in pixels on the page.
+  ; IV-26: MUI makes the PATH box one line high, so its German and Russian texts (two lines) were
+  ; cut at the top and bottom. Give it two lines, measured from the box MUI made: its place in
+  ; pixels on the page.
   System::Call "*(i 0, i 0, i 0, i 0) p .r1"
   System::Call "user32::GetWindowRect(p $mui.FinishPage.ShowReadme, p r1)"
   System::Call "user32::MapWindowPoints(p 0, p $mui.FinishPage, p r1, i 2)"
   System::Call "*$1(i .r2, i .r3, i .r4, i .r5)"
   System::Free $1
-  IntOp $6 $5 - $3 ; height of one box
-  IntOp $7 $5 + $6 ; one box height of space, as between the other two
-  IntOp $8 $4 - $2
+  IntOp $6 $5 - $3 ; height of one box as MUI made it
+  IntOp $8 $4 - $2 ; width
   IntOp $9 $6 * 2  ; room for two lines
+  ; SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE
+  System::Call "user32::SetWindowPos(p $mui.FinishPage.ShowReadme, p 0, i 0, i 0, i r8, i r9, i 0x16)"
+  ${If} $IvFmtJpeg$IvFmtPng$IvFmtGif$IvFmtWebp$IvFmtBmp$IvFmtAvif$IvFmtTiff$IvFmtHeic$IvFmtRaw == "000000000"
+    Return
+  ${EndIf}
+  ; The Default apps box under the (now two lines high) PATH box, one box height of space between
+  ; them as between the first two.
+  IntOp $7 $3 + $9
+  IntOp $7 $7 + $6
   ${NSD_CreateCheckbox} $2 $7 $8 $9 "$(ivMakeDefault)"
   Pop $IvBoxDefault
   SetCtlColors $IvBoxDefault "${MUI_TEXTCOLOR}" "${MUI_BGCOLOR}"

@@ -807,6 +807,47 @@ body {
   bottom: 96px;
 }
 
+/* IV-26: the thumbnails button, bottom centre: near the bottom it shows the strip, on top of the
+   strip it hides it. */
+.strip-toggle {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  z-index: 13;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 10px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) var(--overlay-opacity), transparent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity var(--chrome-transition);
+}
+
+.strip-toggle--open {
+  bottom: 90px;
+}
+
+.strip-toggle--visible,
+.strip-toggle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.strip-toggle:hover {
+  background: var(--surface);
+}
+
+.strip-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 /* IV-13: Vollmond's "Tools" window, amber accents (MV/BRAND.md: amber only in Vollmond). */
 .dialog:has(.tools) {
   max-width: min(640px, calc(100vw - 32px));

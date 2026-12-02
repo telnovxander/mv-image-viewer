@@ -1,25 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { chromeVisible, edgeAt, EDGE_ZONE, escapeStep, movedFrom } from "./chrome";
+import { atBottom, atTop, BOTTOM_ZONE, chromeVisible, edgeAt, EDGE_ZONE, escapeStep, movedFrom, TOP_ZONE } from "./chrome";
 
-const idle = { recentlyMoved: false, overBar: false, dialogOpen: false, menuOpen: false, empty: false };
+const idle = { pinned: false, nearTop: false, overBar: false, dialogOpen: false, menuOpen: false, empty: false };
 
-describe("chromeVisible", () => {
-  it("shows only the image while nothing moves", () => {
-    expect(chromeVisible(idle)).toBe(false);
+describe("chromeVisible (IV-26: the pin)", () => {
+  it("a pinned bar is always in view", () => {
+    expect(chromeVisible({ ...idle, pinned: true })).toBe(true);
   });
 
-  it("shows the bars after a mouse move, over a bar, with a dialog or a menu and on the empty screen", () => {
-    expect(chromeVisible({ ...idle, recentlyMoved: true })).toBe(true);
+  it("an unpinned bar shows only while the mouse is at the top or over it", () => {
+    expect(chromeVisible(idle)).toBe(false);
+    expect(chromeVisible({ ...idle, nearTop: true })).toBe(true);
     expect(chromeVisible({ ...idle, overBar: true })).toBe(true);
+  });
+
+  it("stays with a dialog or a menu and on the empty screen", () => {
     expect(chromeVisible({ ...idle, dialogOpen: true })).toBe(true);
     expect(chromeVisible({ ...idle, menuOpen: true })).toBe(true);
     expect(chromeVisible({ ...idle, empty: true })).toBe(true);
   });
+});
 
-  it("hides them when browsing clears the recent move (IV-20), unless the mouse is on a bar", () => {
-    const afterBrowse = { ...idle, recentlyMoved: false };
-    expect(chromeVisible(afterBrowse)).toBe(false);
-    expect(chromeVisible({ ...afterBrowse, overBar: true })).toBe(true);
+describe("atTop and atBottom (IV-26)", () => {
+  it("the top zone is the bar's height", () => {
+    expect(atTop(0)).toBe(true);
+    expect(atTop(TOP_ZONE - 1)).toBe(true);
+    expect(atTop(TOP_ZONE)).toBe(false);
+    expect(atTop(400)).toBe(false);
+  });
+
+  it("the bottom zone calls up the thumbnails button, never more than a third of the window", () => {
+    expect(atBottom(990, 1000)).toBe(true);
+    expect(atBottom(1000 - BOTTOM_ZONE + 1, 1000)).toBe(true);
+    expect(atBottom(500, 1000)).toBe(false);
+    expect(atBottom(150, 240)).toBe(false);
+    expect(atBottom(200, 240)).toBe(true);
+    expect(atBottom(10, 0)).toBe(false);
   });
 });
 

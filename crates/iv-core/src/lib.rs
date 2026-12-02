@@ -11,7 +11,6 @@ pub mod folder;
 pub mod formats;
 pub mod heif;
 pub mod open;
-pub mod open_with;
 pub mod orientation;
 pub mod recycle;
 pub mod settings;

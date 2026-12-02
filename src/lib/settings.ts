@@ -28,6 +28,8 @@ export interface Settings {
   slideSeconds: number;
   /** The film strip is shown (T, IV-08). */
   thumbnails: boolean;
+  /** IV-26: the top bar is pinned (always in view); unpinned it shows while the mouse is at the top. */
+  barPinned: boolean;
   /** IV-17, point 19: folders whose files can never be chosen for deletion. */
   protectedFolders: string[];
   /** IV-19: the user's own batch presets. */
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cacheMb: DEFAULT_CACHE_MB,
   slideSeconds: 4,
   thumbnails: false,
+  barPinned: true,
   protectedFolders: [],
   batchPresets: [],
 };
@@ -74,6 +77,7 @@ export function parseSettings(raw: string | null): Settings {
           ? Math.round(value.slideSeconds)
           : DEFAULT_SETTINGS.slideSeconds,
       thumbnails: value.thumbnails === true,
+      barPinned: value.barPinned !== false,
       batchPresets: parsePresets(value.batchPresets),
       protectedFolders: Array.isArray(value.protectedFolders) ? value.protectedFolders.filter((f): f is string => typeof f === "string" && f !== "") : [],
     };

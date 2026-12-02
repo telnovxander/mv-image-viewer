@@ -117,17 +117,16 @@ reads the same table.
 | Ctrl+wheel · Ctrl++ · Ctrl+− | Zoom in · out (Ctrl+wheel and pinch — to the cursor) |
 | Ctrl+0 | Fit to the window |
 | 1 | Actual size (100 %) |
-| W | Fit to the width |
 | double-click | Fit ↔ 100 % at the click |
 | Ctrl+click · Ctrl+Alt+click | Zoom in one step · out one step at the clicked point |
-| drag · ← → ↑ ↓ | Move an enlarged image |
+| drag · W A S D · ↑ ↓ | Move an enlarged image (← → always browse) |
 | F · F11 | Full screen (Esc — leave) |
 | Space | Slideshow: start · pause |
 | B | Background behind the image: theme · black · checkerboard |
 | R · Shift+R | Rotate right · left (view only) |
 | Ctrl+S | Write the view rotation into the file (with a preview) |
 | I | Information panel |
-| D | Set the date taken by hand (preview, undo) |
+| E | Set the date taken by hand (preview, undo) |
 | T | Thumbnail strip |
 | Delete | Delete to the Recycle Bin |
 | Ctrl+Z | Undo the deletion |

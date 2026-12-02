@@ -31,11 +31,6 @@
       "done": true
     },
     {
-      "keys": "W",
-      "action": "fit_width",
-      "done": true
-    },
-    {
       "keys": "double-click",
       "action": "double_click",
       "done": true
@@ -46,7 +41,7 @@
       "done": true
     },
     {
-      "keys": "drag · ← → ↑ ↓",
+      "keys": "drag · W A S D · ↑ ↓",
       "action": "pan",
       "done": true
     },
@@ -81,7 +76,7 @@
       "done": true
     },
     {
-      "keys": "D",
+      "keys": "E",
       "action": "edit_date",
       "done": true
     },

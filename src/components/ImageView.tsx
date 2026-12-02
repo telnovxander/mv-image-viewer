@@ -20,6 +20,7 @@ import {
   type View,
 } from "../lib/zoom";
 import { ZOOM_EVENT } from "../lib/pagezoom";
+import { viewKey } from "../lib/keys";
 
 interface ImageViewProps {
   src: string;
@@ -37,9 +38,9 @@ interface ImageViewProps {
 const INDICATOR_MS = 1000;
 
 /**
- * The image with zoom and pan (IV-02): fit by default, 100 % (1), width (W), Ctrl+0 fit,
- * Ctrl+wheel or a touchpad pinch to the cursor, Ctrl+plus / minus to the centre, drag or arrows to
- * move an enlarged image, double click fit ↔ 100 % at the click, Ctrl+click one step in and
+ * The image with zoom and pan (IV-02): fit by default, 100 % (1), Ctrl+0 fit,
+ * Ctrl+wheel or a touchpad pinch to the cursor, Ctrl+plus / minus to the centre, drag, W A S D or
+ * ↑ ↓ to move an enlarged image (IV-26), double click fit ↔ 100 % at the click, Ctrl+click one step in and
  * Ctrl+Alt+click one step out at the click (IV-20).
  */
 export function ImageView({ src, onWheelPage, alt, rotation, onError, onLoad }: ImageViewProps) {
@@ -148,25 +149,21 @@ export function ImageView({ src, onWheelPage, alt, rotation, onError, onLoad }: 
   }, [change, centre, viewport]);
 
   useEffect(() => {
-    // Capture phase: this runs before the browsing keys of App, so arrows move an enlarged image
-    // instead of turning to the next one (App skips keys whose default was prevented).
+    // Capture phase: this runs before the keys of App, so W A S D and ↑ ↓ move an enlarged image
+    // (App skips keys whose default was prevented). IV-26: ← → always browse, also when enlarged,
+    // and the next image opens fitted; W A S D work on any keyboard layout (lib/keys.ts).
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
       if (event.target instanceof Element && event.target.closest("[role=dialog]")) return;
-      const key = event.key;
-      let handled = true;
-      if (event.ctrlKey && (key === "0" || key === ")")) change((_, img) => viewFor("fit", img, viewport));
-      else if (event.ctrlKey && (key === "+" || key === "=")) change((v, img) => zoomAt(v, v.scale * KEY_STEP, centre(), img, viewport));
-      else if (event.ctrlKey && (key === "-" || key === "_")) change((v, img) => zoomAt(v, v.scale / KEY_STEP, centre(), img, viewport));
-      else if (event.ctrlKey) handled = false;
-      else if (key === "1") change((v, img) => ({ ...zoomAt(v, 1, centre(), img, viewport), mode: "actual" }));
-      else if (key === "w" || key === "W") change((_, img) => viewFor("width", img, viewport));
-      else if (key.startsWith("Arrow") && view && image && canPan(view, image, viewport)) {
-        const dx = key === "ArrowLeft" ? ARROW_STEP : key === "ArrowRight" ? -ARROW_STEP : 0;
-        const dy = key === "ArrowUp" ? ARROW_STEP : key === "ArrowDown" ? -ARROW_STEP : 0;
-        change((v, img) => pan(v, dx, dy, img, viewport), false);
-      } else handled = false;
-      if (handled) event.preventDefault();
+      const movable = view !== null && image !== null && canPan(view, image, viewport);
+      const action = viewKey(event, movable);
+      if (action === null) return;
+      event.preventDefault();
+      if (action.kind === "fit") change((_, img) => viewFor("fit", img, viewport));
+      else if (action.kind === "zoom_in") change((v, img) => zoomAt(v, v.scale * KEY_STEP, centre(), img, viewport));
+      else if (action.kind === "zoom_out") change((v, img) => zoomAt(v, v.scale / KEY_STEP, centre(), img, viewport));
+      else if (action.kind === "actual") change((v, img) => ({ ...zoomAt(v, 1, centre(), img, viewport), mode: "actual" }));
+      else if (action.kind === "pan") change((v, img) => pan(v, action.x * ARROW_STEP, action.y * ARROW_STEP, img, viewport), false);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);

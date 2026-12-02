@@ -33,7 +33,6 @@
     "restore_failed": "Die Datei konnte nicht aus dem Papierkorb zurückgeholt werden; dort wiederherstellen: {{path}}",
     "restore_occupied": "Eine andere Datei hat jetzt diesen Namen, nichts wurde überschrieben; die gelöschte bleibt im Papierkorb: {{path}}",
     "copy_failed": "Dieses Bild kann nicht kopiert werden: {{path}}",
-    "open_with_failed": "Das Windows-Fenster „Öffnen mit“ konnte nicht angezeigt werden: {{path}}",
     "index_failed": "Der Index des Fotoarchivs konnte nicht gelesen oder geschrieben werden: {{path}}",
     "cancelled": "Angehalten: {{path}}",
     "picture_changed": "Die Änderung hätte das Bild verändert; die Datei blieb, wie sie war: {{path}}",
@@ -169,9 +168,8 @@
     "mode": "Zwischen Sichel und Vollmond wechseln",
     "help": "Diese Tastenkürzel",
     "close": "Dialog schließen · Vollbild beenden",
-    "fit_width": "An die Breite anpassen",
     "double_click": "Einpassen ↔ 100 % an der Klickstelle",
-    "pan": "Vergrößertes Bild verschieben",
+    "pan": "Vergrößertes Bild verschieben (← → blättern immer)",
     "write_rotation": "Ansichtsdrehung in die Datei schreiben (mit Vorschau)",
     "background": "Hintergrund hinter dem Bild: Design · Schwarz · Schachbrett",
     "edit_date": "Aufnahmedatum von Hand setzen (Vorschau, rückgängig)",
@@ -229,7 +227,6 @@
     "copy_image": "Bild kopieren",
     "copy_path": "Pfad kopieren",
     "reveal": "Im Explorer anzeigen",
-    "open_with": "Öffnen mit…",
     "delete": "In den Papierkorb löschen",
     "slideshow": "Diashow starten",
     "slideshow_stop": "Diashow beenden",
@@ -247,7 +244,9 @@
     "path_done": "Pfad kopiert"
   },
   "strip": {
-    "label": "Miniaturen des Ordners"
+    "label": "Miniaturen des Ordners",
+    "show": "Miniaturen zeigen (T)",
+    "hide": "Miniaturen ausblenden (T)"
   },
   "dates": {
     "title": "Daten",
@@ -304,7 +303,7 @@
   },
   "date_edit": {
     "title": "Aufnahmedatum",
-    "open": "Aufnahmedatum ändern (D)",
+    "open": "Aufnahmedatum ändern (E)",
     "kind": "Art des Datums",
     "exact": "Genau",
     "approximate": "Ungefähr",
@@ -440,26 +439,26 @@
       "title": "Fotos ansehen",
       "lines": [
         "## Öffnen",
-        "- Doppelklick auf ein Foto im Explorer, „Öffnen mit → Spiegelmond“, eine Datei auf das Fenster ziehen oder Strg+O (die Ordnertaste oben links).",
+        "- Doppelklick auf ein Foto im Explorer, eine Datei auf das Fenster ziehen oder Strg+O (die Ordnertaste oben links).",
         "- Die anderen Bilder desselben Ordners werden im Hintergrund gelesen; die Reihenfolge (Name, Änderungsdatum, Aufnahmedatum) steht in den Einstellungen.",
         "## Blättern",
-        "- ← → oder Bild↑ Bild↓ — vorheriges und nächstes, Pos1 und Ende — erstes und letztes Bild. An den Enden erscheint ein kurzer Hinweis, es geht nicht im Kreis.",
+        "- ← → oder Bild↑ Bild↓ — vorheriges und nächstes, Pos1 und Ende — erstes und letztes Bild, auch wenn das Foto vergrößert ist (das nächste öffnet sich ganz). An den Enden erscheint ein kurzer Hinweis, es geht nicht im Kreis.",
         "- Das Mausrad blättert, solange das Foto ganz im Fenster ist.",
         "- Die Pfeile am linken und rechten Fensterrand tun dasselbe mit der Maus.",
-        "- T zeigt den Filmstreifen mit Miniaturen unten; ein Klick geht zu diesem Foto.",
+        "- Miniaturen: Maus an den unteren Fensterrand — die Schaltfläche in der Mitte zeigt den Filmstreifen; dieselbe Schaltfläche über dem Streifen (oder T) blendet ihn aus. Ein Klick auf eine Miniatur geht zu diesem Foto.",
         "## Zoom und Verschieben",
         "- Strg+Mausrad (oder Zusammenziehen auf dem Touchpad) zoomt zum Mauszeiger, Strg+Plus und Strg+Minus sowie die Lupen-Schaltflächen oben zur Mitte. Das Mausrad ohne Strg blättert zum nächsten Foto.",
         "- Strg+Klick vergrößert einen Schritt am Klickpunkt, Strg+Alt+Klick verkleinert einen Schritt.",
-        "- Doppelklick wechselt zwischen „ganzes Foto“ und 100 % am Klickpunkt. 1 — 100 %, W — fensterbreit, Strg+0 — ganzes Foto.",
-        "- Ein vergrößertes Foto wird mit der Maus gezogen oder mit den Pfeiltasten verschoben.",
+        "- Doppelklick wechselt zwischen „ganzes Foto“ und 100 % am Klickpunkt. 1 — 100 %, Strg+0 — ganzes Foto.",
+        "- Ein vergrößertes Foto wird mit der Maus gezogen oder mit W A S D verschoben (hoch, links, runter, rechts; ↑ ↓ gehen auch). Die Buchstabentasten gehen mit jedem Tastaturlayout.",
         "## Die obere Leiste und die Pfeile",
-        "Die obere Leiste erscheint, wenn Sie die Maus bewegen, und verschwindet zwei Sekunden nach dem Anhalten; sie bleibt, solange die Maus darüber ist, ein Menü oder Fenster offen ist und auf dem leeren Bildschirm. Die seitlichen Pfeile ‹ › erscheinen nur, wenn die Maus am linken oder rechten Fensterrand ist. Blättern (Tasten, Mausrad, Pfeile) und jeder Schritt der Diashow blenden beides sofort aus.",
+        "Die Stecknadel rechts in der oberen Leiste heftet die Leiste an — sie bleibt sichtbar. Gelöst erscheint die Leiste nur, solange die Maus am oberen Fensterrand ist (auch im Vollbild); sie bleibt, solange ein Menü oder Fenster offen ist, und auf dem leeren Bildschirm. Die Wahl wird gespeichert. Die seitlichen Pfeile ‹ › erscheinen nur, wenn die Maus am linken oder rechten Fensterrand ist.",
         "## Drehen",
-        "- R und Umschalt+R drehen das Foto nur zum Ansehen nach rechts und links; die Datei bleibt, wie sie ist.",
+        "- R und Umschalt+R drehen das Foto nur zum Ansehen nach rechts und links, etwa ein hochkant aufgenommenes Foto, dessen Kamera die Ausrichtung nicht gespeichert hat; die Datei bleibt, wie sie ist.",
         "- Strg+S schreibt die Drehung in die Datei, nach einer Vorschau „jetzt → danach“. Nur die Ausrichtungsangabe ändert sich, das Bild selbst bleibt genau gleich; rückgängig machbar.",
         "## Informationen zum Foto",
         "- I öffnet die Informationsleiste: Größe, Auflösung, Aufnahmedatum, Kamera, Objektiv, Belichtung, Aufnahmeort mit Link zur Karte.",
-        "- D ändert das Aufnahmedatum des aktuellen Fotos (mit Vorschau, rückgängig machbar).",
+        "- E ändert das Aufnahmedatum des aktuellen Fotos (mit Vorschau, rückgängig machbar).",
         "## Diashow",
         "- Leertaste, die ▶-Taste in der oberen Leiste oder „Diashow starten“ im Menü der rechten Maustaste. Das Intervall steht in den Einstellungen; beim letzten Foto hält sie an, früher mit Leertaste oder Esc.",
         "- Vollbild: F11 (oder F), die Schaltfläche ⤢ oben oder „Vollbild“ im Rechtsklickmenü; ein Hinweis sagt, wie man es verlässt. Esc, F11 oder dieselbe Schaltfläche verlassen es; während einer Diashow hält das erste Esc die Diashow an, das Vollbild bleibt. Doppelklick bleibt Einpassen ↔ 100 %. B wechselt den Hintergrund hinter dem Foto (Design, schwarz, Schachbrett).",
@@ -467,7 +466,7 @@
         "- Entf legt das Foto in den Papierkorb und zeigt das nächste; Strg+Z gleich danach holt es zurück.",
         "- Spiegelmond löscht nur in den Papierkorb. Umschalt+Entf löscht nicht; wo es keinen Papierkorb gibt (USB-Sticks, Netzwerkordner), ist Löschen nicht möglich.",
         "## Kopieren und andere Programme",
-        "- Strg+C kopiert das Bild, Strg+Umschalt+C seinen Pfad. Im Menü der rechten Maustaste gibt es auch „Im Explorer anzeigen“ und „Öffnen mit…“.",
+        "- Strg+C kopiert das Bild, Strg+Umschalt+C seinen Pfad. Im Menü der rechten Maustaste gibt es auch „Im Explorer anzeigen“.",
         "## Formate",
         "- JPEG, PNG, GIF (auch animiert), WebP, AVIF, BMP, TIFF, HEIC/HEIF (iPhone-Fotos) und Kamera-RAW (DNG, CR2, CR3, NEF, ARW, ORF, RW2 und andere — die eingebettete Vorschau wird gezeigt).",
         "- Welche Formate Spiegelmond öffnet, fragt das Installationsprogramm; damit Spiegelmond das Standardprogramm wird, lassen Sie das Häkchen auf der letzten Seite des Installationsprogramms gesetzt oder klicken Sie in den Einstellungen auf „Spiegelmond als Standard festlegen…“: Die Windows-Einstellungen öffnen sich bei Spiegelmond, dort „Als Standard festlegen“ wählen. Ein Programm darf das unter Windows nicht selbst tun."
@@ -479,7 +478,7 @@
         "Spiegelmond hat zwei Modi. Die Taste mit dem Mond oben links (oder Strg+M) wechselt zwischen ihnen; die Wahl bleibt gespeichert.",
         "## Sichel — der leichte Betrachter",
         "- Zum Ansehen von Fotos: öffnet sofort, Blättern, Zoom, Drehen, Diashow, Informationen, Papierkorb.",
-        "- Sichel ändert Ihre Dateien nie von selbst. Änderungen gibt es nur auf Ihren Wunsch: Entf (in den Papierkorb), Strg+S (Drehung in die Datei), D (Aufnahmedatum).",
+        "- Sichel ändert Ihre Dateien nie von selbst. Änderungen gibt es nur auf Ihren Wunsch: Entf (in den Papierkorb), Strg+S (Drehung in die Datei), E (Aufnahmedatum).",
         "## Vollmond — Werkzeuge für ein Fotoarchiv",
         "- Alles, was Sichel kann, und dazu die Taste „Werkzeuge“ (der Schraubenschlüssel, bernsteinfarben) neben dem Moduswechsel.",
         "- Das Fenster „Werkzeuge“ arbeitet mit einem ganzen Ordner: Ordner einlesen, Daten, Fotos für das Handy vorbereiten, exakte Duplikate, ähnliche Fotos, Stapelverarbeitung, Protokoll der Änderungen. Unter jedem Werkzeug steht, wozu es dient; jede Schaltfläche erklärt sich beim Zeigen mit der Maus oder mit Tab.",
@@ -511,7 +510,7 @@
         "- Stapel für Stapel mit „Ja, ändern“ anwenden. Rückgängig: im Protokoll der Änderungen.",
         "## 3. Daten von Hand",
         "- In der Datentabelle die Fotos anhaken (oder „Alle angezeigten wählen“) und wählen, wie: ein Datum für alle, ein Startdatum mit Schritt (die Reihenfolge bleibt), eine Verschiebung aller Daten (Kamera in einer anderen Zeitzone) oder ein ungefähres Datum — Jahr, Monat oder Jahreszeit.",
-        "- Vorschau, dann schreiben. Für ein Foto im Betrachter: D.",
+        "- Vorschau, dann schreiben. Für ein Foto im Betrachter: E.",
         "## 4. Videos und „Für das Handy vorbereiten“",
         "- Die Datumswerkzeuge können auch Videos (MP4, MOV, M4V, 3GP): nur ihre Erstellungszeit in der Datei wird geschrieben, die Videodaten bleiben gleich.",
         "- „Für das Handy vorbereiten“ vor dem Kopieren eines Ordners aufs Handy: der Bericht zeigt, was am falschen Tag landen würde, und korrigiert, was geht (Aufnahmedatum aus dem Namen, Dateidaten). Dateien ganz ohne Datum brauchen eines von Hand.",
@@ -585,5 +584,9 @@
     "manual_shift": "Um wie viel die Aufnahmedaten verschoben werden, z. B. −1 Stunde nach falscher Kamerauhr.",
     "approx_year": "Das Jahr der Fotos, wenn das genaue Datum unbekannt ist (ein alter Scan).",
     "approx_part": "Der Teil des Jahres; das Datum kommt in seine Mitte."
+  },
+  "topbar": {
+    "pin": "Leiste anheften: immer sichtbar",
+    "unpin": "Leiste lösen: nur sichtbar, solange die Maus oben ist"
   }
 }

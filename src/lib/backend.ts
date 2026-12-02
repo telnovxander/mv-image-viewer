@@ -10,7 +10,7 @@ export interface ImageFile {
 }
 
 export interface BackendError {
-  code: "not_found" | "access_denied" | "not_a_file" | "unsupported" | "no_orientation_tag" | "changed_meanwhile" | "verify_failed" | "broken" | "no_codec" | "trash_removable" | "trash_network" | "trash_unavailable" | "trash_failed" | "restore_failed" | "restore_occupied" | "copy_failed" | "open_with_failed" | "index_failed" | "cancelled" | "picture_changed" | "too_many_files" | "whole_group" | "protected_folder" | "too_large_for_limit" | "same_folder" | "other";
+  code: "not_found" | "access_denied" | "not_a_file" | "unsupported" | "no_orientation_tag" | "changed_meanwhile" | "verify_failed" | "broken" | "no_codec" | "trash_removable" | "trash_network" | "trash_unavailable" | "trash_failed" | "restore_failed" | "restore_occupied" | "copy_failed" | "index_failed" | "cancelled" | "picture_changed" | "too_many_files" | "whole_group" | "protected_folder" | "too_large_for_limit" | "same_folder" | "other";
   path: string;
 }
 
@@ -181,11 +181,6 @@ export const onWindows = typeof navigator !== "undefined" && navigator.userAgent
 /** Windows Settings → Default apps at Spiegelmond's page (IV-21). */
 export async function openDefaultApps(): Promise<void> {
   if (inTauri) await invoke("open_default_apps");
-}
-
-/** Windows' "Open with" dialog. */
-export async function openWith(path: string): Promise<void> {
-  return invoke("open_with", { path });
 }
 
 // Vollmond (IV-13): the index of a photo archive and the journal of operations.

@@ -1,4 +1,4 @@
-import { FolderOpen, Maximize2, Minimize2, Pause, Play, Settings as SettingsIcon, Wrench, ZoomIn, ZoomOut } from "lucide-react";
+import { FolderOpen, Maximize2, Minimize2, Pause, Pin, PinOff, Play, Settings as SettingsIcon, Wrench, ZoomIn, ZoomOut } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Mode } from "../lib/settings";
 import { HelpMenu, type HelpItem } from "./HelpMenu";
@@ -30,11 +30,14 @@ interface TopBarProps {
   onHover: (inside: boolean) => void;
   /** A button of the bar has the keyboard focus (focus left by a mouse click does not count). */
   onKeyboardFocus: (focused: boolean) => void;
+  /** IV-26: the pin: pinned, the bar is always in view; unpinned, while the mouse is at the top. */
+  pinned: boolean;
+  onPin: () => void;
 }
 
-/** The bar over the image: it appears when the mouse moves and hides again after a moment. */
+/** The bar over the image: pinned it is always in view, unpinned it shows while the mouse is at the top (IV-26). */
 export function TopBar(props: TopBarProps) {
-  const { mode, visible, onOpen, onToggleMode, onTools, onSettings, onHelp, onHelpMenu, slideshow, canSlideshow, onSlideshow, canZoom, onZoom, fullscreen, onFullscreen, onLanguage, onHover, onKeyboardFocus } = props;
+  const { mode, visible, onOpen, onToggleMode, onTools, onSettings, onHelp, onHelpMenu, slideshow, canSlideshow, onSlideshow, canZoom, onZoom, fullscreen, onFullscreen, onLanguage, onHover, onKeyboardFocus, pinned, onPin } = props;
   const { t } = useTranslation();
   const modeName = mode === "sichel" ? "Sichel" : "Vollmond";
   const slideLabel = t(slideshow ? "slideshow.stop" : "slideshow.start", { shortcut: t("keys.Space") });
@@ -86,6 +89,16 @@ export function TopBar(props: TopBarProps) {
       <div className="topbar__spacer" />
       <LanguageSelect onChange={onLanguage} />
       <HelpMenu onChoose={onHelp} onOpenChange={onHelpMenu} />
+      <button
+        type="button"
+        className="icon-button"
+        onClick={onPin}
+        aria-pressed={pinned}
+        title={t(pinned ? "topbar.unpin" : "topbar.pin")}
+        aria-label={t(pinned ? "topbar.unpin" : "topbar.pin")}
+      >
+        {pinned ? <Pin size={16} aria-hidden="true" fill="currentColor" /> : <PinOff size={16} aria-hidden="true" />}
+      </button>
       <button type="button" className="icon-button" onClick={onSettings} title={t("settings.title")} aria-label={t("settings.title")}>
         <SettingsIcon size={16} aria-hidden="true" />
       </button>
