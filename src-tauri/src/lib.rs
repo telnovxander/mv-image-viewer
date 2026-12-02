@@ -197,9 +197,10 @@ async fn open_image(path: String) -> Result<ImageFile, IvError> {
 #[tauri::command]
 async fn list_folder(file: String, order: SortOrder) -> Result<Vec<FolderEntry>, IvError> {
     let path = PathBuf::from(&file);
-    tauri::async_runtime::spawn_blocking(move || list_images(&folder_of(&path)?, order))
-        .await
-        .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new(&file)))?
+    blocking(PathBuf::from(&file), move || {
+        list_images(&folder_of(&path)?, order)
+    })
+    .await
 }
 
 /// EXIF of an image for the information panel; `None` without EXIF. Reads only.
@@ -277,25 +278,21 @@ fn undo_rotation(entry: JournalEntry) -> Result<JournalEntry, IvError> {
 #[tauri::command]
 async fn trash_file(path: String) -> Result<Trashed, IvError> {
     let file = PathBuf::from(&path);
-    tauri::async_runtime::spawn_blocking(move || recycle::move_to_trash(&file))
-        .await
-        .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new(&path)))?
+    blocking(PathBuf::from(&path), move || recycle::move_to_trash(&file)).await
 }
 
 /// Ctrl+Z after Delete: the file comes back from the Recycle Bin (safety point 4).
 #[tauri::command]
 async fn restore_file(trashed: Trashed) -> Result<(), IvError> {
     let path = trashed.path.clone();
-    tauri::async_runtime::spawn_blocking(move || recycle::restore(&trashed))
-        .await
-        .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new(&path)))?
+    blocking(PathBuf::from(&path), move || recycle::restore(&trashed)).await
 }
 
 /// Ctrl+C: the image as shown (EXIF orientation and view rotation) into the clipboard.
 #[tauri::command]
 async fn copy_image(path: String, degrees: u16) -> Result<(), IvError> {
     let file = PathBuf::from(&path);
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(PathBuf::from(&path), move || {
         let failed = || IvError::new(ErrorCode::CopyFailed, &file);
         let pixels = iv_core::copy::pixels(&file, degrees)?;
         let (Ok(width), Ok(height)) = (
@@ -314,7 +311,6 @@ async fn copy_image(path: String, degrees: u16) -> Result<(), IvError> {
             .map_err(|_| failed())
     })
     .await
-    .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new(&path)))?
 }
 
 /// Ctrl+Shift+C: the full path of the file as text.
@@ -461,14 +457,13 @@ async fn dates_rows(
     folder: String,
     recursive: bool,
 ) -> Result<Vec<iv_core::vollmond::dates::DateRow>, IvError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(PathBuf::from("dates"), move || {
         Ok(iv_core::vollmond::dates_tool::rows(
             &indexed(&folder, recursive)?,
             today(),
         ))
     })
     .await
-    .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new("dates")))?
 }
 
 /// "Prepare for the phone" (IV-16): what would sort wrong in a phone gallery. Reads only.
@@ -477,12 +472,11 @@ async fn transfer_report(
     folder: String,
     recursive: bool,
 ) -> Result<iv_core::vollmond::dates_tool::TransferReport, IvError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(PathBuf::from("dates"), move || {
         let rows = iv_core::vollmond::dates_tool::rows(&indexed(&folder, recursive)?, today());
         Ok(iv_core::vollmond::dates_tool::transfer_report(&rows))
     })
     .await
-    .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new("dates")))?
 }
 
 /// Events of a duplicate search (IV-17).
@@ -613,7 +607,7 @@ async fn batch_preview(
     steps: Vec<iv_core::vollmond::batch::Step>,
     out_dir: String,
 ) -> Result<BatchPreview, IvError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(PathBuf::from("batch"), move || {
         let sources: Vec<PathBuf> = indexed(&folder, recursive)?
             .into_iter()
             .map(|i| PathBuf::from(i.path))
@@ -629,7 +623,6 @@ async fn batch_preview(
         })
     })
     .await
-    .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new("batch")))?
 }
 
 /// The preview of deleting the chosen duplicates (refused for a whole group or a protected folder).
@@ -661,14 +654,13 @@ async fn dates_preview(
     recursive: bool,
     with_suspicious: bool,
 ) -> Result<Preview, IvError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(PathBuf::from("dates"), move || {
         let rows = iv_core::vollmond::dates_tool::rows(&indexed(&folder, recursive)?, today());
         let plan = iv_core::vollmond::dates_tool::plan(&rows, with_suspicious);
         let summary = plan.summary();
         Ok(Preview { plan, summary })
     })
     .await
-    .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new("dates")))?
 }
 
 /// The preview of setting dates by hand (IV-15) for `paths`: their current dates are read from
@@ -679,7 +671,7 @@ async fn manual_dates_preview(
     how: iv_core::vollmond::manual_dates::Manual,
     with_suspicious: bool,
 ) -> Result<Preview, IvError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(PathBuf::from("dates"), move || {
         let chosen = paths
             .iter()
             .map(|p| iv_core::vollmond::dates_tool::current(std::path::Path::new(p)))
@@ -692,7 +684,6 @@ async fn manual_dates_preview(
         Ok(Preview { plan, summary })
     })
     .await
-    .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new("dates")))?
 }
 
 /// Apply one confirmed batch of a plan (journal first, the first failure stops it).
@@ -703,7 +694,7 @@ async fn apply_batch(
     end: usize,
     undoes: Option<u64>,
 ) -> Result<iv_core::vollmond::plan::ApplyReport, IvError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(PathBuf::from("apply"), move || {
         let (_, journal) = vollmond_dirs()?;
         let journal = iv_core::vollmond::plan::Journal::new(&journal);
         let apply_one = match plan.tool.as_str() {
@@ -721,7 +712,6 @@ async fn apply_batch(
         iv_core::vollmond::plan::apply(&plan, start..end, &journal, undoes, &cancel, apply_one)
     })
     .await
-    .map_err(|_| IvError::new(ErrorCode::Other, std::path::Path::new("apply")))?
 }
 
 /// The plan that undoes operation `op` (applied with `apply_batch`, `undoes: op`).
