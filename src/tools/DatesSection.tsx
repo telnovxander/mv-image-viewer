@@ -106,6 +106,7 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
     setError(null);
     const paths = rows.filter((r) => chosen.has(r.path)).map((r) => r.path);
     try {
+      setPreviewId((n) => n + 1);
       setPreview(await manualDatesPreview(paths, how, suspicious));
     } catch (e) {
       setError(errorText(e));
