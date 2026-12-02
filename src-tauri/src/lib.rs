@@ -173,9 +173,23 @@ fn initial_path(state: tauri::State<InitialPath>) -> Option<String> {
         .map(|path| path.display().to_string())
 }
 
+/// Run file system work off the main thread (Tauri runs synchronous commands on it, so a slow or
+/// network drive would freeze the window; MV-16). A panicked worker becomes an `Other` error about
+/// `about`. Writing commands (`apply_rotation`, `undo_rotation`) stay synchronous on purpose: the
+/// main thread keeps two writes of one file from ever running at the same time.
+async fn blocking<T: Send + 'static>(
+    about: PathBuf,
+    work: impl FnOnce() -> Result<T, IvError> + Send + 'static,
+) -> Result<T, IvError> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|_| IvError::new(ErrorCode::Other, &about))?
+}
+
 #[tauri::command]
-fn open_image(path: String) -> Result<ImageFile, IvError> {
-    describe(&PathBuf::from(path))
+async fn open_image(path: String) -> Result<ImageFile, IvError> {
+    let file = PathBuf::from(path);
+    blocking(file.clone(), move || describe(&file)).await
 }
 
 /// The images of the folder of `file`, sorted, read on a background thread: the first image is
@@ -240,8 +254,12 @@ fn journal_dir() -> Result<PathBuf, IvError> {
 
 /// Preview of writing the view rotation into the file: nothing is changed.
 #[tauri::command]
-fn plan_rotation(path: String, degrees: u16) -> Result<OrientationPlan, IvError> {
-    orientation::plan_rotation(std::path::Path::new(&path), degrees)
+async fn plan_rotation(path: String, degrees: u16) -> Result<OrientationPlan, IvError> {
+    let file = PathBuf::from(path);
+    blocking(file.clone(), move || {
+        orientation::plan_rotation(&file, degrees)
+    })
+    .await
 }
 
 /// Write a confirmed plan (journal first, atomic, checked byte by byte).
@@ -616,15 +634,18 @@ async fn batch_preview(
 
 /// The preview of deleting the chosen duplicates (refused for a whole group or a protected folder).
 #[tauri::command]
-fn duplicates_preview(
+async fn duplicates_preview(
     groups: Vec<iv_core::vollmond::duplicates::Group>,
     delete: Vec<Vec<String>>,
     protected: Vec<String>,
 ) -> Result<Preview, IvError> {
-    let protected: Vec<PathBuf> = protected.into_iter().map(PathBuf::from).collect();
-    let plan = iv_core::vollmond::duplicates::plan(&groups, &delete, &protected)?;
-    let summary = plan.summary();
-    Ok(Preview { plan, summary })
+    blocking(PathBuf::from("duplicates"), move || {
+        let protected: Vec<PathBuf> = protected.into_iter().map(PathBuf::from).collect();
+        let plan = iv_core::vollmond::duplicates::plan(&groups, &delete, &protected)?;
+        let summary = plan.summary();
+        Ok(Preview { plan, summary })
+    })
+    .await
 }
 
 /// The preview of fixing the dates: the plan and its totals; nothing is changed.
@@ -705,17 +726,23 @@ async fn apply_batch(
 
 /// The plan that undoes operation `op` (applied with `apply_batch`, `undoes: op`).
 #[tauri::command]
-fn undo_plan(op: u64) -> Result<iv_core::vollmond::plan::Plan, IvError> {
-    let (_, journal) = vollmond_dirs()?;
-    iv_core::vollmond::plan::undo_plan(&iv_core::vollmond::plan::Journal::new(&journal), op)
-        .ok_or_else(|| IvError::new(ErrorCode::NotFound, std::path::Path::new("journal")))
+async fn undo_plan(op: u64) -> Result<iv_core::vollmond::plan::Plan, IvError> {
+    blocking(PathBuf::from("journal"), move || {
+        let (_, journal) = vollmond_dirs()?;
+        iv_core::vollmond::plan::undo_plan(&iv_core::vollmond::plan::Journal::new(&journal), op)
+            .ok_or_else(|| IvError::new(ErrorCode::NotFound, std::path::Path::new("journal")))
+    })
+    .await
 }
 
 /// The journal of Vollmond operations, newest first (IV-13).
 #[tauri::command]
-fn vollmond_operations() -> Result<Vec<iv_core::vollmond::plan::Operation>, IvError> {
-    let (_, journal) = vollmond_dirs()?;
-    Ok(iv_core::vollmond::plan::Journal::new(&journal).operations())
+async fn vollmond_operations() -> Result<Vec<iv_core::vollmond::plan::Operation>, IvError> {
+    blocking(PathBuf::from("journal"), || {
+        let (_, journal) = vollmond_dirs()?;
+        Ok(iv_core::vollmond::plan::Journal::new(&journal).operations())
+    })
+    .await
 }
 
 /// The folder with the settings, the journal and the cache, shown in "About" (IV-20).
@@ -733,14 +760,18 @@ fn load_settings() -> Result<Option<String>, IvError> {
 }
 
 #[tauri::command]
-fn save_settings(text: String) -> Result<(), IvError> {
-    match settings::data_dir() {
-        Some(dir) => settings::save(&dir, &text),
-        None => Err(IvError::new(
-            ErrorCode::NotFound,
-            std::path::Path::new(settings::APP_FOLDER),
-        )),
-    }
+async fn save_settings(text: String) -> Result<(), IvError> {
+    blocking(
+        PathBuf::from(settings::APP_FOLDER),
+        move || match settings::data_dir() {
+            Some(dir) => settings::save(&dir, &text),
+            None => Err(IvError::new(
+                ErrorCode::NotFound,
+                std::path::Path::new(settings::APP_FOLDER),
+            )),
+        },
+    )
+    .await
 }
 
 pub fn run() {
