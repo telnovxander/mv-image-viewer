@@ -1,7 +1,7 @@
 {
   "name": "spiegelmond",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.1.0",
   "releaseDate": "2026-12-04",
   "type": "module",
   "scripts": {
