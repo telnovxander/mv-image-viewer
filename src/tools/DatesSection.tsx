@@ -1,11 +1,11 @@
 import { CalendarClock } from "lucide-react";
-import { useState } from "react";
+import { useReducer, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { inputToStamp } from "../components/DateEditDialog";
 import { transferReport, type TransferReport, datesPreview, isBackendError, manualDatesPreview, datesRows, type ManualDates, type ApplyReport, type DateRow, type Plan, type PlanSummary } from "../lib/backend";
 import { tip } from "./TipLayer";
 import { ApplyPanel } from "./ApplyPanel";
-import { filterRows, stampText, visibleRows, type DateFilter } from "../lib/dates";
+import { DATE_ACTIONS, datesFlow, filterRows, fixableCount, stampText, visibleRows, withoutDate, type DateAction, type DateFilter, type DatesFlow, type DatesFlowEvent } from "../lib/dates";
 
 const ROW = 22;
 const VIEW = 264;
@@ -19,6 +19,12 @@ interface DatesSectionProps {
 
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
+type Preview = { plan: Plan; summary: PlanSummary };
+const START: DatesFlow<Preview> = { chosen: new Set(), preview: null, previewOf: null };
+type Flow = DatesFlow<Preview>;
+type FlowEvent = DatesFlowEvent<Preview>;
+const flow = (state: Flow, event: FlowEvent): Flow => datesFlow(state, event);
+
 /**
  * IV-14: dates of the indexed folder — EXIF, file name, file time — with mismatches lit, three
  * filters, and fixing through the shared preview and journal (IV-13): totals first, batches of at
@@ -30,7 +36,10 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
   const [rows, setRows] = useState<DateRow[] | null>(null);
   const [filter, setFilter] = useState<DateFilter>("mismatches");
   const [top, setTop] = useState(0);
-  const [preview, setPreview] = useState<{ plan: Plan; summary: PlanSummary } | null>(null);
+  /** IV-29: the chosen photos and the open preview (a preview never resets the choice). */
+  const [{ chosen, preview, previewOf }, dispatch] = useReducer(flow, START);
+  /** The way the preview was made, for its summary line. */
+  const [previewAction, setPreviewAction] = useState<DateAction | "folder">("folder");
   const [withSuspicious, setWithSuspicious] = useState(false);
   const [busy, setBusy] = useState(false);
   /** A new preview starts a new apply panel. */
@@ -40,9 +49,9 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
   const [error, setError] = useState<string | null>(null);
   /** IV-16: the report before copying to a phone. */
   const [transfer, setTransfer] = useState<TransferReport | null>(null);
-  /** IV-15: the rows chosen for a date by hand, in table order. */
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const [manualMode, setManualMode] = useState<"same" | "step" | "shift" | "approximate">("same");
+  const [manualMode, setManualMode] = useState<DateAction>("from_metadata");
+  /** A setting of the dates changed: a preview made with the old one closes (IV-29). */
+  const changed = () => dispatch({ type: "settings_changed" });
   const [manualDate, setManualDate] = useState("");
   const [stepMinutes, setStepMinutes] = useState(1);
   const [shiftHours, setShiftHours] = useState(0);
@@ -66,7 +75,7 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
 
   const load = async () => {
     setError(null);
-    setPreview(null);
+    dispatch({ type: "close_preview" });
     setFixed(0);
     await readRows();
   };
@@ -81,14 +90,17 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
   const makePreview = async (suspicious = withSuspicious) => {
     setError(null);
     try {
+      const made = await datesPreview(folder, recursive, suspicious);
       setPreviewId((n) => n + 1);
-      setPreview(await datesPreview(folder, recursive, suspicious));
+      setPreviewAction("folder");
+      dispatch({ type: "preview", preview: made, of: "folder" });
     } catch (e) {
       setError(errorText(e));
     }
   };
 
   const manualHow = (): ManualDates | null => {
+    if (manualMode === "from_metadata") return { mode: "from_metadata" };
     if (manualMode === "shift") return { mode: "shift", seconds: shiftHours * 3600 + shiftMinutes * 60 };
     if (manualMode === "approximate") {
       // 1–12: a month; 13–16: spring, summer, autumn, winter; 0: the whole year.
@@ -106,20 +118,16 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
     setError(null);
     const paths = rows.filter((r) => chosen.has(r.path)).map((r) => r.path);
     try {
+      const made = await manualDatesPreview(paths, how, suspicious);
       setPreviewId((n) => n + 1);
-      setPreview(await manualDatesPreview(paths, how, suspicious));
+      setPreviewAction(manualMode);
+      dispatch({ type: "preview", preview: made, of: "chosen" });
     } catch (e) {
       setError(errorText(e));
     }
   };
 
-  const toggle = (path: string) =>
-    setChosen((current) => {
-      const next = new Set(current);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+  const toggle = (path: string) => dispatch({ type: "toggle", path });
 
   const shown = rows ? filterRows(rows, filter) : [];
   const [first, last] = visibleRows(top, VIEW, shown.length, ROW);
@@ -174,13 +182,13 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
             <button
               type="button"
               className="button button--primary"
-              {...tip(t("tips.dates_preview"))}
+              {...tip(t("tips.dates_fix_folder"))}
               onClick={() => {
                 if (!rows) void load();
                 void makePreview();
               }}
             >
-              {t("dates.preview")}
+              {t("dates.fix_folder_action")}
             </button>
           )}
         </div>
@@ -195,7 +203,7 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
                   type="checkbox"
                   aria-label={t("dates.choose_shown")}
                   checked={shown.length > 0 && shown.every((r) => chosen.has(r.path))}
-                  onChange={(event) => setChosen(event.target.checked ? new Set(shown.map((r) => r.path)) : new Set())}
+                  onChange={(event) => dispatch({ type: "choose", paths: event.target.checked ? shown.map((r) => r.path) : [] })}
                 />{" "}
                 {t("dates.file")}
               </span>
@@ -232,85 +240,171 @@ export function DatesSection({ folder, recursive, onApplied }: DatesSectionProps
           <p className="dialog__text dialog__muted">
             <span className="dates__legend" aria-hidden="true" /> {t("dates.legend")}
           </p>
-          <div className="tools__row">
-            <button type="button" className="button" disabled={busy} onClick={() => void makePreview()} {...tip(t("tips.dates_preview"))}>
-              {t("dates.preview")}
-            </button>
-            <label className="field field--row tools__inline" {...tip(t("tips.with_suspicious"))}>
-              <input
-                type="checkbox"
-                checked={withSuspicious}
-                onChange={(event) => {
-                  setWithSuspicious(event.target.checked);
-                  if (preview) void makePreview(event.target.checked);
-                }}
-              />
-              <span>{t("dates.with_suspicious")}</span>
-            </label>
-          </div>
         </>
       )}
-      {rows && chosen.size > 0 && (
+      {rows && (
+        // IV-29: one block says what will be done, with one main button that names the result.
         <div className="tools__manual">
-          <p className="dialog__text">{t("dates.manual_title", { count: chosen.size })}</p>
-          <div className="tools__row">
-            <select className="select" aria-label={t("dates.manual_how")} {...tip(t("tips.manual_how"))} value={manualMode} onChange={(event) => setManualMode(event.target.value as typeof manualMode)}>
-              {(["same", "step", "shift", "approximate"] as const).map((m) => (
-                <option key={m} value={m}>
-                  {t(`dates.manual_${m}`)}
-                </option>
-              ))}
-            </select>
-            {(manualMode === "same" || manualMode === "step") && (
-              <input type="datetime-local" step={1} aria-label={t("date_edit.date")} {...tip(t("tips.manual_date"))} value={manualDate} onChange={(event) => setManualDate(event.target.value)} />
-            )}
-            {manualMode === "step" && (
-              <label className="field field--row tools__inline">
-                <span>{t("dates.manual_step_minutes")}</span>
-                <input className="number-input" type="number" min={1} {...tip(t("tips.manual_step"))} value={stepMinutes} onChange={(event) => setStepMinutes(Math.max(1, Number(event.target.value)))} />
-              </label>
-            )}
-            {manualMode === "shift" && (
-              <>
-                <label className="field field--row tools__inline">
-                  <span>{t("dates.manual_hours")}</span>
-                  <input className="number-input" type="number" {...tip(t("tips.manual_shift"))} value={shiftHours} onChange={(event) => setShiftHours(Number(event.target.value))} />
-                </label>
-                <label className="field field--row tools__inline">
-                  <span>{t("dates.manual_minutes")}</span>
-                  <input className="number-input" type="number" {...tip(t("tips.manual_shift"))} value={shiftMinutes} onChange={(event) => setShiftMinutes(Number(event.target.value))} />
-                </label>
-              </>
-            )}
-            {manualMode === "approximate" && (
-              <>
-                <input className="number-input" type="number" aria-label={t("date_edit.year")} {...tip(t("tips.approx_year"))} min={1826} max={2200} value={approxYear} onChange={(event) => setApproxYear(Number(event.target.value))} />
-                <select className="select" aria-label={t("date_edit.month")} {...tip(t("tips.approx_part"))} value={approxPart} onChange={(event) => setApproxPart(Number(event.target.value))}>
-                  <option value={0}>{t("date_edit.whole_year")}</option>
-                  {[1, 2, 3, 4].map((season) => (
-                    <option key={`s${season}`} value={12 + season}>
-                      {t(`dates.season_${season}`)}
-                    </option>
-                  ))}
-                  {Array.from({ length: 12 }, (_, i) => (
-                    <option key={i + 1} value={i + 1}>
-                      {new Intl.DateTimeFormat(language, { month: "long" }).format(new Date(2000, i, 1))}
+          {chosen.size === 0 ? (
+            <>
+              <p className="dialog__text">{t("dates.nothing_chosen")}</p>
+              <div className="tools__row">
+                <button type="button" className="button button--primary" disabled={busy || fixableCount(rows, withSuspicious) === 0} onClick={() => void makePreview()} {...tip(t("tips.dates_fix_folder"))}>
+                  {t("dates.fix_folder", { count: fixableCount(rows, withSuspicious) })}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="dialog__text">{t("dates.manual_title", { count: chosen.size })}</p>
+              <div className="tools__row">
+                <select
+                  className="select"
+                  aria-label={t("dates.manual_how")}
+                  {...tip(t("tips.manual_how"))}
+                  value={manualMode}
+                  onChange={(event) => {
+                    setManualMode(event.target.value as DateAction);
+                    changed();
+                  }}
+                >
+                  {DATE_ACTIONS.map((m) => (
+                    <option key={m} value={m}>
+                      {t(`dates.manual_${m}`)}
                     </option>
                   ))}
                 </select>
-              </>
-            )}
-            <button type="button" className="button" disabled={busy || manualHow() === null} onClick={() => void manualPreview()} {...tip(t("tips.manual_preview"))}>
-              {t("dates.manual_preview")}
-            </button>
-          </div>
+                {(manualMode === "same" || manualMode === "step") && (
+                  <input
+                    type="datetime-local"
+                    step={1}
+                    aria-label={t("date_edit.date")}
+                    {...tip(t("tips.manual_date"))}
+                    value={manualDate}
+                    onChange={(event) => {
+                      setManualDate(event.target.value);
+                      changed();
+                    }}
+                  />
+                )}
+                {manualMode === "step" && (
+                  <label className="field field--row tools__inline">
+                    <span>{t("dates.manual_step_minutes")}</span>
+                    <input
+                      className="number-input"
+                      type="number"
+                      min={1}
+                      {...tip(t("tips.manual_step"))}
+                      value={stepMinutes}
+                      onChange={(event) => {
+                        setStepMinutes(Math.max(1, Number(event.target.value)));
+                        changed();
+                      }}
+                    />
+                  </label>
+                )}
+                {manualMode === "shift" && (
+                  <>
+                    <label className="field field--row tools__inline">
+                      <span>{t("dates.manual_hours")}</span>
+                      <input
+                        className="number-input"
+                        type="number"
+                        {...tip(t("tips.manual_shift"))}
+                        value={shiftHours}
+                        onChange={(event) => {
+                          setShiftHours(Number(event.target.value));
+                          changed();
+                        }}
+                      />
+                    </label>
+                    <label className="field field--row tools__inline">
+                      <span>{t("dates.manual_minutes")}</span>
+                      <input
+                        className="number-input"
+                        type="number"
+                        {...tip(t("tips.manual_shift"))}
+                        value={shiftMinutes}
+                        onChange={(event) => {
+                          setShiftMinutes(Number(event.target.value));
+                          changed();
+                        }}
+                      />
+                    </label>
+                  </>
+                )}
+                {manualMode === "approximate" && (
+                  <>
+                    <input
+                      className="number-input"
+                      type="number"
+                      aria-label={t("date_edit.year")}
+                      {...tip(t("tips.approx_year"))}
+                      min={1826}
+                      max={2200}
+                      value={approxYear}
+                      onChange={(event) => {
+                        setApproxYear(Number(event.target.value));
+                        changed();
+                      }}
+                    />
+                    <select
+                      className="select"
+                      aria-label={t("date_edit.month")}
+                      {...tip(t("tips.approx_part"))}
+                      value={approxPart}
+                      onChange={(event) => {
+                        setApproxPart(Number(event.target.value));
+                        changed();
+                      }}
+                    >
+                      <option value={0}>{t("date_edit.whole_year")}</option>
+                      {[1, 2, 3, 4].map((season) => (
+                        <option key={`s${season}`} value={12 + season}>
+                          {t(`dates.season_${season}`)}
+                        </option>
+                      ))}
+                      {Array.from({ length: 12 }, (_, i) => (
+                        <option key={i + 1} value={i + 1}>
+                          {new Intl.DateTimeFormat(language, { month: "long" }).format(new Date(2000, i, 1))}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+              </div>
+              <p className="dialog__text dialog__muted">{t(`dates.manual_${manualMode}_hint`)}</p>
+              {manualMode === "from_metadata" && withoutDate(rows, chosen) > 0 && (
+                <p className="dialog__text tools__warning">⚠ {t("dates.without_date", { count: withoutDate(rows, chosen) })}</p>
+              )}
+              <div className="tools__row">
+                <button type="button" className="button button--primary" disabled={busy || manualHow() === null} onClick={() => void manualPreview()} {...tip(t("tips.manual_preview"))}>
+                  {t("dates.change_chosen", { count: chosen.size })}
+                </button>
+                <button type="button" className="link-button" onClick={() => dispatch({ type: "choose", paths: [] })} {...tip(t("tips.unchoose"))}>
+                  {t("dates.unchoose")}
+                </button>
+              </div>
+            </>
+          )}
+          <label className="field field--row tools__inline" {...tip(t("tips.with_suspicious"))}>
+            <input
+              type="checkbox"
+              checked={withSuspicious}
+              onChange={(event) => {
+                setWithSuspicious(event.target.checked);
+                changed();
+              }}
+            />
+            <span>{t("dates.with_suspicious")}</span>
+          </label>
         </div>
       )}
       {preview && (
         <div className="tools__actions">
-          <ApplyPanel key={previewId} preview={preview} texts="dates" onBatchDone={afterBatch}>
+          <ApplyPanel key={previewId} preview={preview} texts="dates" onBatchDone={afterBatch} onClose={() => dispatch({ type: "close_preview" })}>
             <p className="dialog__text">
-              {t("dates.summary", { count: preview.summary.files, changes: preview.summary.changes })}
+              {t(previewOf === "folder" ? "dates.summary" : `dates.summary_${previewAction}`, { count: preview.summary.files, changes: preview.summary.changes })}
               {preview.summary.suspicious > 0 && ` ${t("dates.summary_suspicious", { count: preview.summary.suspicious })}`}
             </p>
             {preview.plan.changes.some((c) => c.field === "taken" && c.before !== null) && <p className="dialog__text tools__warning">⚠ {t("dates.overwrites")}</p>}

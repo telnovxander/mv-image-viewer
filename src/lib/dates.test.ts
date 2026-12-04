@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DateRow } from "./backend";
-import { filterRows, stampText, visibleRows } from "./dates";
+import { datesFlow, DATE_ACTIONS, filterRows, fixableCount, stampText, visibleRows, withoutDate, type DatesFlow } from "./dates";
 
 const stamp = "2023-05-12T14:30:00";
 const row = (mismatch: boolean, taken: boolean): DateRow => ({
@@ -41,5 +41,43 @@ describe("date input (IV-15)", () => {
     expect(inputToStamp("2023-05-12T14:30")).toBe("2023-05-12T14:30:00");
     expect(inputToStamp("2023-05-12T14:30:15")).toBe("2023-05-12T14:30:15");
     expect(inputToStamp("")).toBeNull();
+  });
+});
+
+describe("the dates tool flow (IV-29)", () => {
+  const start: DatesFlow<string> = { chosen: new Set(["a.jpg", "b.jpg", "c.png"]), preview: null, previewOf: null };
+
+  it("a preview never resets the chosen photos", () => {
+    const shown = datesFlow(start, { type: "preview", preview: "plan", of: "chosen" });
+    expect([...shown.chosen]).toEqual(["a.jpg", "b.jpg", "c.png"]);
+    expect(shown.preview).toBe("plan");
+    const folder = datesFlow(shown, { type: "preview", preview: "folder plan", of: "folder" });
+    expect([...folder.chosen]).toEqual(["a.jpg", "b.jpg", "c.png"]);
+    const closed = datesFlow(folder, { type: "close_preview" });
+    expect(closed.preview).toBeNull();
+    expect([...closed.chosen]).toEqual(["a.jpg", "b.jpg", "c.png"]);
+  });
+
+  it("changing the choice or the settings closes a preview that no longer matches, and keeps the rest", () => {
+    const shown = datesFlow(start, { type: "preview", preview: "plan", of: "chosen" });
+    const toggled = datesFlow(shown, { type: "toggle", path: "b.jpg" });
+    expect(toggled.preview).toBeNull();
+    expect([...toggled.chosen]).toEqual(["a.jpg", "c.png"]);
+    const changed = datesFlow(datesFlow(toggled, { type: "preview", preview: "p2", of: "chosen" }), { type: "settings_changed" });
+    expect(changed.preview).toBeNull();
+    expect([...changed.chosen]).toEqual(["a.jpg", "c.png"]);
+    expect(datesFlow(start, { type: "settings_changed" })).toBe(start);
+  });
+
+  it("\"from the date taken\" is the first way; counts for the buttons", () => {
+    expect(DATE_ACTIONS[0]).toBe("from_metadata");
+    const rows: DateRow[] = [
+      { ...row(true, true), path: "a.jpg", fixes: ["file_modified"] },
+      { ...row(true, false), path: "b.jpg", fixes: ["taken"], suspicious: true },
+      { ...row(false, false), path: "c.png", proposed: null },
+    ];
+    expect(fixableCount(rows, false)).toBe(1);
+    expect(fixableCount(rows, true)).toBe(2);
+    expect(withoutDate(rows, new Set(["a.jpg", "c.png"]))).toBe(1);
   });
 });

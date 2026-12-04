@@ -295,6 +295,7 @@ export type ManualDates =
   | { mode: "same"; date: Stamp }
   | { mode: "step"; start: Stamp; step_seconds: number }
   | { mode: "shift"; seconds: number }
+  | { mode: "from_metadata" }
   | { mode: "approximate"; year: number; month?: number; season?: number };
 
 export async function manualDatesPreview(paths: string[], how: ManualDates, withSuspicious: boolean): Promise<{ plan: Plan; summary: PlanSummary }> {

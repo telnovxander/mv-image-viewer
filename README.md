@@ -207,16 +207,25 @@ After reading the folder, **Show the dates**: for every photo the date taken (EX
 name (Xiaomi and other Android cameras `IMG_20230512_143000`, Pixel `PXL_…`, WhatsApp
 `IMG-20230512-WA0001`, Telegram `photo_2023-05-12_14-30-00`, screenshots, Dropbox
 `2023-05-12 14.30.00`) and the file date that phone galleries sort by. Mismatches are marked; the
-filters show all files, only mismatches or files without a date taken. **Preview the fixes** shows
-what would change: a missing date taken is added from the name (JPEG; written so that every other
+filters show all files, only mismatches or files without a date taken. With no photo ticked,
+**Fix the dates in the folder: N files…** shows what would change: a missing date taken is added from the name (JPEG; written so that every other
 piece of metadata and the picture stay exactly as they were), the file date is set to the date
 taken. An existing date taken is never changed; dates in the future or before 1990 are left out
-unless you tick them. Then the batches are applied one by one, each after "Yes, change", and every
-batch can be undone from the journal.
+unless you tick them. "Yes, change" writes (batch by batch for many files), and every batch can be
+undone from the journal.
+
+**One way to start a change (IV-29).** Every Vollmond tool has one main button that names the
+result — "Change the dates of 3 files…", "Move 4 files to the Recycle Bin…", "Make the copies…". It
+opens the preview "before → after", which asks once: "Yes, …" writes, Cancel writes nothing. A
+preview never resets the ticked photos; ticking others or changing the way of setting dates closes
+a preview that no longer matches.
 
 ### Dates by hand (IV-15)
 
-In the dates table, tick the photos (or "Choose all shown") and set their dates: one date for all,
+In the dates table, tick the photos (or "Choose all shown") and set their dates: **file dates from
+the date taken** (IV-29, the first choice — the file dates "created" and "modified" become the date
+taken from EXIF, or from the file name when EXIF has none; the date taken itself stays; "created"
+is set on Windows only), one date for all,
 a start date with a step (each next photo a minute later, so the order stays), a shift of every date
 taken (a camera left in another time zone), or an approximate date — a year, a month or a season
 ("summer 2005"): the middle of the period is written and the journal says it was approximate. In

@@ -4,13 +4,13 @@ import { applyBatch, isBackendError, type ApplyReport, type Plan, type PlanSumma
 import { changeLines, MAX_LINES } from "../lib/apply";
 import { tip } from "./TipLayer";
 
-/** The texts of one tool: its namespace holds apply_batch, confirm, confirm_yes and all_done. */
+/** The texts of one tool: its namespace holds confirm, confirm_yes and all_done. */
 export type ApplyTexts = "dates" | "duplicates" | "batch";
 
-const TIPS: Record<ApplyTexts, { apply: string; confirm: string }> = {
-  dates: { apply: "tips.apply", confirm: "tips.confirm" },
-  duplicates: { apply: "tips.apply_bin", confirm: "tips.confirm_bin" },
-  batch: { apply: "tips.apply_copies", confirm: "tips.confirm_copies" },
+const TIPS: Record<ApplyTexts, string> = {
+  dates: "tips.confirm",
+  duplicates: "tips.confirm_bin",
+  batch: "tips.confirm_copies",
 };
 
 interface ApplyPanelProps {
@@ -22,6 +22,8 @@ interface ApplyPanelProps {
   list?: boolean;
   /** A batch was applied: `paths` are the files it changed (the tool shows them as they are now). */
   onBatchDone: (report: ApplyReport, paths: string[]) => void;
+  /** Cancel (nothing written) or Close (after the last batch): the tool hides the preview. */
+  onClose: () => void;
 }
 
 /**
@@ -29,12 +31,15 @@ interface ApplyPanelProps {
  * (sticky), so the next step is always in view: the preview "now → after" of every change
  * (point 6), the batches (point 5, a trial of 10 for 100+, point 14), the confirmation with the
  * number of files, and after the last batch what was done and where to undo it.
+ *
+ * IV-29: every tool has one main button that names the result ("Change the dates of 3 files…");
+ * it opens this panel, which is the preview and the question at once: "Yes, …" writes the batch,
+ * Cancel closes it without writing. No separate "apply" step in between.
  */
-export function ApplyPanel({ preview, texts, children, list = true, onBatchDone }: ApplyPanelProps) {
+export function ApplyPanel({ preview, texts, children, list = true, onBatchDone, onClose }: ApplyPanelProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? "en";
   const [nextBatch, setNextBatch] = useState(0);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [applied, setApplied] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +50,6 @@ export function ApplyPanel({ preview, texts, children, list = true, onBatchDone 
     if (!batch) return;
     const [start, end] = batch;
     setBusy(true);
-    setConfirming(false);
     setError(null);
     try {
       const done = await applyBatch(preview.plan, start, end, null);
@@ -83,27 +87,38 @@ export function ApplyPanel({ preview, texts, children, list = true, onBatchDone 
         </p>
       ))}
       {batches.length > 1 && <p className="dialog__text dialog__muted">{t("dates.batches", { count: batches.length })}</p>}
-      {batch && !confirming && (
-        <button type="button" className="button button--primary" disabled={busy || preview.summary.changes === 0} onClick={() => setConfirming(true)} {...tip(t(TIPS[texts].apply))}>
-          {t(`${texts}.apply_batch`, { n: nextBatch + 1, of: batches.length, count: batch[1] - batch[0] })}
-        </button>
-      )}
-      {batch && confirming && (
-        <div className="tools__row">
-          <span>{t(`${texts}.confirm`, { count: batch[1] - batch[0] })}</span>
-          <button type="button" className="button button--primary" disabled={busy} onClick={() => void applyNext()} {...tip(t(TIPS[texts].confirm))}>
+      {batch && (
+        <div className="tools__row tools__confirm">
+          <span>
+            {batches.length > 1 && `${t("tools.batch_of", { n: nextBatch + 1, of: batches.length })} `}
+            {t(`${texts}.confirm`, { count: batch[1] - batch[0] })}
+          </span>
+          <button type="button" className="button button--primary" disabled={busy || preview.summary.changes === 0} onClick={() => void applyNext()} {...tip(t(TIPS[texts]))}>
             {t(`${texts}.confirm_yes`)}
           </button>
-          <button type="button" className="button" onClick={() => setConfirming(false)} {...tip(t("tips.cancel"))}>
-            {t("common.cancel")}
+          <button type="button" className="button" disabled={busy} onClick={onClose} {...tip(t(applied > 0 ? "tips.close_preview" : "tips.cancel"))}>
+            {t(applied > 0 ? "common.close" : "common.cancel")}
+          </button>
+        </div>
+      )}
+      {preview.summary.changes === 0 && (
+        <div className="tools__row">
+          <span className="dialog__muted">{t("tools.nothing_to_change")}</span>
+          <button type="button" className="button" onClick={onClose} {...tip(t("tips.close_preview"))}>
+            {t("common.close")}
           </button>
         </div>
       )}
       {goingOn && <p className="dialog__text dialog__muted">{t("tools.applied_so_far", { count: applied })}</p>}
       {allDone && (
-        <p className="dialog__text tools__done" role="status">
-          ✓ {t(`${texts}.all_done`)}
-        </p>
+        <div className="tools__row">
+          <p className="dialog__text tools__done" role="status">
+            ✓ {t(`${texts}.all_done`)}
+          </p>
+          <button type="button" className="button" onClick={onClose} {...tip(t("tips.close_preview"))}>
+            {t("common.close")}
+          </button>
+        </div>
       )}
       {error && (
         <p className="dialog__text tools__error" role="alert">

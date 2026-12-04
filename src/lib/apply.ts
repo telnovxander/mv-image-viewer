@@ -22,10 +22,10 @@ export function changeLines(changes: readonly PlannedChange[], language: string,
     const name = nameOf(c.path);
     let text: string;
     if (c.field === "trash") text = t("tools.line_trash", { name });
-    else if (c.field === "taken" || c.field === "file_modified") {
+    else if (c.field === "taken" || c.field === "file_modified" || c.field === "file_created") {
       text = t("tools.line_date", {
         name,
-        field: t(c.field === "taken" ? "tools.field_taken" : "tools.field_file_modified"),
+        field: t(`tools.field_${c.field}`),
         before: stampText(c.before, language),
         after: stampText(c.after, language),
       });

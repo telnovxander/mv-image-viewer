@@ -19,6 +19,10 @@ describe("changeLines (IV-27: the preview now → after)", () => {
     expect(changeLines([change("trash", null, null, "/a/b.jpg")], "en", t)[0].text).toBe("tools.line_trash(b.jpg)");
   });
 
+  it("IV-29: the creation date of a file has its own name", () => {
+    expect(changeLines([change("file_created", null, "2017-07-14T22:51:44")], "de", t)[0].text).toContain("tools.field_file_created()");
+  });
+
   it("lists at most MAX_LINES changes", () => {
     const many = Array.from({ length: MAX_LINES + 5 }, (_, i) => change("trash", null, null, `/x/${i}.jpg`));
     expect(changeLines(many, "en", t)).toHaveLength(MAX_LINES);

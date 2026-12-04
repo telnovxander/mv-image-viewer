@@ -184,14 +184,15 @@ export function SimilarSection({ folder, recursive, protectedFolders, onApplied 
       {groups && (chosenCount > 0 || preview) && (
         // IV-27: the next step stays at the bottom of the window, however long the list is.
         <div className="tools__actions">
-          <div className="tools__row tools__inline">
-            <span>{t("duplicates.chosen", { count: chosenCount })}</span>
-            <button type="button" className="button" disabled={chosenCount === 0} onClick={() => void makePreview()} {...tip(t("tips.dup_preview"))}>
-              {t("duplicates.preview")}
-            </button>
-          </div>
+          {!preview && (
+            <div className="tools__row tools__inline">
+              <button type="button" className="button button--primary" disabled={chosenCount === 0} onClick={() => void makePreview()} {...tip(t("tips.dup_preview"))}>
+                {t("duplicates.action", { count: chosenCount })}
+              </button>
+            </div>
+          )}
           {preview && (
-            <ApplyPanel key={previewId} preview={preview} texts="duplicates" onBatchDone={afterBatch}>
+            <ApplyPanel key={previewId} preview={preview} texts="duplicates" onBatchDone={afterBatch} onClose={() => setPreview(null)}>
               <p className="dialog__text">{t("duplicates.summary", { count: preview.summary.files })}</p>
             </ApplyPanel>
           )}

@@ -135,13 +135,13 @@ export function BatchSection({ folder, recursive, presets, onPresetsChange, onAp
         <span className="tools__folder mono">{outDir ?? t("batch.no_out_dir")}</span>
       </div>
       <div className="tools__row">
-        <button type="button" className="button" disabled={!outDir} onClick={() => void makePreview()} {...tip(t("tips.batch_preview"))}>
-          {t("batch.preview")}
+        <button type="button" className="button button--primary" disabled={!outDir || preview !== null} onClick={() => void makePreview()} {...tip(t("tips.batch_preview"))}>
+          {t("batch.action")}
         </button>
       </div>
       {preview && (
         <div className="tools__actions">
-          <ApplyPanel key={previewId} preview={preview} texts="batch" list={false} onBatchDone={() => onApplied()}>
+          <ApplyPanel key={previewId} preview={preview} texts="batch" list={false} onBatchDone={() => onApplied()} onClose={() => setPreview(null)}>
             <p className="dialog__text">{t("batch.summary", { count: preview.planned.length })}</p>
             <ul className="tools__changes mono">
               {preview.planned.slice(0, 200).map((p) => (
