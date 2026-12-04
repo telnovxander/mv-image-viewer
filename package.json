@@ -1,8 +1,8 @@
 {
   "name": "spiegelmond",
   "private": true,
-  "version": "1.0.2",
-  "releaseDate": "2026-12-02",
+  "version": "1.0.3",
+  "releaseDate": "2026-12-04",
   "type": "module",
   "scripts": {
     "dev": "vite",
