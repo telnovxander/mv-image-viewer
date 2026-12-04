@@ -21,13 +21,14 @@ describe("toggleMode", () => {
 describe("parseSettings", () => {
   it("reads valid settings", () => {
     expect(parseSettings('{"theme":"dark","mode":"vollmond","background":"checker"}')).toEqual({
+      version: 2,
       theme: "dark",
-      mode: "vollmond",
+      mode: "sichel",
       background: "checker",
       language: null,
       sort: "name",
       cacheMb: 512,
-      slideSeconds: 4,
+      slideSeconds: 3,
       thumbnails: false,
       barPinned: true,
       protectedFolders: [],
@@ -37,11 +38,24 @@ describe("parseSettings", () => {
     expect(parseSettings('{"thumbnails":true}').thumbnails).toBe(true);
     expect(parseSettings('{"thumbnails":"yes"}').thumbnails).toBe(false);
     expect(parseSettings('{"slideSeconds":10}').slideSeconds).toBe(10);
-    expect(parseSettings('{"slideSeconds":0}').slideSeconds).toBe(4);
+    expect(parseSettings('{"slideSeconds":0}').slideSeconds).toBe(3);
     expect(parseSettings('{"sort":"modified","cacheMb":1024}')).toMatchObject({ sort: "modified", cacheMb: 1024 });
     expect(parseSettings('{"sort":"size","cacheMb":1}')).toMatchObject({ sort: "name", cacheMb: 512 });
     expect(parseSettings('{"language":"de"}').language).toBe("de");
     expect(parseSettings('{"language":"<script>"}').language).toBeNull();
+  });
+
+  it("IV-29: always starts in Sichel, the stored mode is not read", () => {
+    expect(parseSettings('{"mode":"vollmond"}').mode).toBe("sichel");
+    expect(parseSettings('{"mode":"sichel"}').mode).toBe("sichel");
+  });
+
+  it("IV-29: the slideshow defaults to 3 seconds; the old default 4 moves to 3, a chosen value stays", () => {
+    expect(DEFAULT_SETTINGS.slideSeconds).toBe(3);
+    expect(parseSettings('{"slideSeconds":4}').slideSeconds).toBe(3);
+    expect(parseSettings('{"version":2,"slideSeconds":4}').slideSeconds).toBe(4);
+    expect(parseSettings('{"slideSeconds":7}').slideSeconds).toBe(7);
+    expect(parseSettings('{"version":2,"slideSeconds":12}').slideSeconds).toBe(12);
   });
 
   it("falls back to defaults for missing, broken or unknown values", () => {

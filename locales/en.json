@@ -476,7 +476,7 @@
         "- I opens the information panel: size, resolution, date taken, camera, lens, exposure, location with a link to the map.",
         "- E changes the date taken of the current photo (with a preview; it can be undone).",
         "## Slideshow",
-        "- Space, the ▶ button in the top bar or \"Start the slideshow\" in the right-click menu. The interval is in the settings; it stops on the last photo, Space or Esc stops it earlier.",
+        "- Space, the ▶ button in the top bar or \"Start the slideshow\" in the right-click menu. It goes round: after the last photo comes the first one again. The interval (3 seconds unless changed) is in the settings, in seconds; Space or Esc stops it.",
         "- Full screen: F11 (or F), the ⤢ button in the top bar or \"Full screen\" in the right-click menu; a hint says how to leave. Esc, F11 or the same button leave it; during a slideshow the first Esc stops the slideshow and full screen stays. Double click stays fit ↔ 100 %. B changes the background behind the photo (theme, black, checkerboard).",
         "## Recycle Bin and undo",
         "- Delete moves the photo to the Recycle Bin and shows the next one; Ctrl+Z right after brings it back.",
@@ -491,7 +491,7 @@
     "modes": {
       "title": "Sichel and Vollmond: the difference",
       "lines": [
-        "Spiegelmond has two modes. The button with the moon at the top left (or Ctrl+M) switches between them; the choice is remembered.",
+        "Spiegelmond has two modes. The button with the moon at the top left (or Ctrl+M) switches between them. Every start begins in Sichel.",
         "## Sichel — the light viewer",
         "- For looking at photos: opens at once, browsing, zoom, rotation, slideshow, information, Recycle Bin.",
         "- Sichel never changes your files on its own. The only changes are the ones you ask for: Delete (to the Recycle Bin), Ctrl+S (rotation into the file), E (date taken).",

@@ -90,8 +90,8 @@ to turn anything off by itself, and it does not try to get around these checks.
 
 ## Where the data is
 
-Settings: `%LOCALAPPDATA%\Spiegelmond\settings.json` (theme, mode, background behind the image,
-language, sort order, slideshow interval, film strip); thumbnails: `%LOCALAPPDATA%\Spiegelmond\cache`;
+Settings: `%LOCALAPPDATA%\Spiegelmond\settings.json` (theme, background behind the image,
+language, sort order, slideshow interval — 3 seconds by default —, film strip; every start begins in Sichel); thumbnails: `%LOCALAPPDATA%\Spiegelmond\cache`;
 journal of metadata changes: `%LOCALAPPDATA%\Spiegelmond\journal`; the portable build keeps them in `Spiegelmond-data` next to its exe if that folder can
 be written. Spiegelmond never changes your files without an explicit command; deleting goes only to
 the Recycle Bin (see `CLAUDE.md`, "Safety").
@@ -176,7 +176,7 @@ photo gets a new thumbnail).
 
 ## Vollmond: tools for a photo archive (IV-13)
 
-Ctrl+M switches to Vollmond; the Tools button opens its window (loaded only then, so the viewer
+Spiegelmond always starts in Sichel (IV-29). Ctrl+M switches to Vollmond; the Tools button opens its window (loaded only then, so the viewer
 starts as fast as without it). Choose the folder of the archive (with or without subfolders) and
 **Read the folder** (called "Index" before 0.6.0): in the background, with progress and **Stop**, Spiegelmond reads which images are there
 and their EXIF, then a fingerprint of each file's content (for duplicates), then the thumbnails

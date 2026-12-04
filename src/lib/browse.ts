@@ -37,3 +37,9 @@ export function afterRemoval(index: number, count: number): number {
   if (left <= 0) return -1;
   return Math.min(index, left - 1);
 }
+
+/** IV-29: the next image of a slideshow — after the last one it goes on with the first. */
+export function slideNext(index: number, count: number): number {
+  if (count === 0) return 0;
+  return index >= count - 1 ? 0 : index + 1;
+}

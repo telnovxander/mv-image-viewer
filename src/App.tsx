@@ -23,7 +23,7 @@ import { applyBatch, undoPlan, applyRotation, copyImage, copyPath, exifOf, heifA
 import { requestZoom } from "./lib/pagezoom";
 import { rotate, type Rotation, type Size } from "./lib/zoom";
 import { letterOf } from "./lib/keys";
-import { afterRemoval, relocate, step, type Edge } from "./lib/browse";
+import { afterRemoval, relocate, slideNext, step, type Edge } from "./lib/browse";
 import { ImageCache, neighbours } from "./lib/preload";
 import { atBottom, atTop, CHROME_HIDE_MS, chromeVisible, edgeAt, escapeStep, FULLSCREEN_HINT_MS, movedFrom, type Point } from "./lib/chrome";
 import { DECODED_EXTENSIONS, isHeif, WEB_EXTENSIONS } from "./lib/formats";
@@ -562,16 +562,21 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [chooseFile, copyCurrent, copyCurrentPath, deleteCurrent, image, fullscreen, go, previewWrite, showNotice, slideshow, t, toggleFullscreen, toggleSlideshow, undoDelete, update]);
 
-  // Slideshow: the next image every slideSeconds; it stops on the last one.
+  // Slideshow: the next image every slideSeconds; IV-29: after the last one it goes on with the
+  // first, so it never stops on its own (Space, Esc or the button stop it).
   useEffect(() => {
     if (!slideshow) return;
-    if (index >= entries.length - 1) {
+    if (entries.length < 2) {
       setSlideshow(false);
       return;
     }
-    const timer = window.setTimeout(() => go(1), settings.slideSeconds * 1000);
+    const timer = window.setTimeout(() => {
+      hideChrome();
+      const next = slideNext(index, entries.length);
+      void browseTo(next, 1);
+    }, settings.slideSeconds * 1000);
     return () => window.clearTimeout(timer);
-  }, [entries.length, go, index, settings.slideSeconds, slideshow]);
+  }, [browseTo, entries.length, hideChrome, index, settings.slideSeconds, slideshow]);
 
   // The bars appear on a real mouse move and hide again after a pause (lib/chrome.ts).
   const onMouseMove = useCallback((event: React.MouseEvent) => {

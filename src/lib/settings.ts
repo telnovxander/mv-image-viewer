@@ -16,8 +16,13 @@ export const SORT_ORDERS: readonly SortOrder[] = ["name", "modified", "taken"];
 /** Memory for decoded neighbours, MB (IV/PROJECT.md). */
 export const DEFAULT_CACHE_MB = 512;
 
+/** IV-29: the version of the stored settings (2: the slideshow default became 3 seconds). */
+export const SETTINGS_VERSION = 2;
+
 export interface Settings {
+  version: number;
   theme: ThemePreference;
+  /** The current mode; IV-29: every start begins in Sichel, the stored value is not read. */
   mode: Mode;
   background: Background;
   /** Interface language code; null = not chosen yet, follow Windows. */
@@ -37,13 +42,14 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  version: SETTINGS_VERSION,
   theme: "system",
   mode: "sichel",
   background: "theme",
   language: null,
   sort: "name",
   cacheMb: DEFAULT_CACHE_MB,
-  slideSeconds: 4,
+  slideSeconds: 3,
   thumbnails: false,
   barPinned: true,
   protectedFolders: [],
@@ -56,6 +62,14 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
+/** Seconds of the slideshow: the stored value, except the old default 4 of settings before version 2. */
+function slideSecondsOf(value: Record<string, unknown>): number {
+  const stored = value.slideSeconds;
+  if (typeof stored !== "number" || !(stored >= 1 && stored <= 60)) return DEFAULT_SETTINGS.slideSeconds;
+  if (stored === 4 && value.version !== SETTINGS_VERSION) return DEFAULT_SETTINGS.slideSeconds;
+  return Math.round(stored);
+}
+
 /** Parse stored settings; unknown or broken values fall back to the defaults. */
 export function parseSettings(raw: string | null): Settings {
   if (!raw) return { ...DEFAULT_SETTINGS };
@@ -63,7 +77,9 @@ export function parseSettings(raw: string | null): Settings {
     const value = JSON.parse(raw) as Record<string, unknown>;
     return {
       theme: oneOf(value.theme, ["system", "light", "dark"], DEFAULT_SETTINGS.theme),
-      mode: oneOf(value.mode, ["sichel", "vollmond"], DEFAULT_SETTINGS.mode),
+      version: SETTINGS_VERSION,
+      // IV-29: the program always starts in Sichel; Vollmond is switched on when needed.
+      mode: "sichel",
       background: oneOf(value.background, BACKGROUNDS, DEFAULT_SETTINGS.background),
       language:
         typeof value.language === "string" && /^[a-z]{2}(-[a-z]{2})?$/i.test(value.language) ? value.language : null,
@@ -72,10 +88,7 @@ export function parseSettings(raw: string | null): Settings {
         typeof value.cacheMb === "number" && Number.isFinite(value.cacheMb) && value.cacheMb >= 64 && value.cacheMb <= 8192
           ? Math.round(value.cacheMb)
           : DEFAULT_CACHE_MB,
-      slideSeconds:
-        typeof value.slideSeconds === "number" && value.slideSeconds >= 1 && value.slideSeconds <= 60
-          ? Math.round(value.slideSeconds)
-          : DEFAULT_SETTINGS.slideSeconds,
+      slideSeconds: slideSecondsOf(value),
       thumbnails: value.thumbnails === true,
       barPinned: value.barPinned !== false,
       batchPresets: parsePresets(value.batchPresets),

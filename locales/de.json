@@ -476,7 +476,7 @@
         "- I öffnet die Informationsleiste: Größe, Auflösung, Aufnahmedatum, Kamera, Objektiv, Belichtung, Aufnahmeort mit Link zur Karte.",
         "- E ändert das Aufnahmedatum des aktuellen Fotos (mit Vorschau, rückgängig machbar).",
         "## Diashow",
-        "- Leertaste, die ▶-Taste in der oberen Leiste oder „Diashow starten“ im Menü der rechten Maustaste. Das Intervall steht in den Einstellungen; beim letzten Foto hält sie an, früher mit Leertaste oder Esc.",
+        "- Leertaste, die ▶-Taste in der oberen Leiste oder „Diashow starten“ im Menü der rechten Maustaste. Sie läuft im Kreis: nach dem letzten Foto kommt wieder das erste. Das Intervall (3 Sekunden, wenn nicht geändert) steht in den Einstellungen, in Sekunden; Leertaste oder Esc halten sie an.",
         "- Vollbild: F11 (oder F), die Schaltfläche ⤢ oben oder „Vollbild“ im Rechtsklickmenü; ein Hinweis sagt, wie man es verlässt. Esc, F11 oder dieselbe Schaltfläche verlassen es; während einer Diashow hält das erste Esc die Diashow an, das Vollbild bleibt. Doppelklick bleibt Einpassen ↔ 100 %. B wechselt den Hintergrund hinter dem Foto (Design, schwarz, Schachbrett).",
         "## Papierkorb und Rückgängig",
         "- Entf legt das Foto in den Papierkorb und zeigt das nächste; Strg+Z gleich danach holt es zurück.",
@@ -491,7 +491,7 @@
     "modes": {
       "title": "Sichel und Vollmond: der Unterschied",
       "lines": [
-        "Spiegelmond hat zwei Modi. Die Taste mit dem Mond oben links (oder Strg+M) wechselt zwischen ihnen; die Wahl bleibt gespeichert.",
+        "Spiegelmond hat zwei Modi. Die Taste mit dem Mond oben links (oder Strg+M) wechselt zwischen ihnen. Jeder Start beginnt in Sichel.",
         "## Sichel — der leichte Betrachter",
         "- Zum Ansehen von Fotos: öffnet sofort, Blättern, Zoom, Drehen, Diashow, Informationen, Papierkorb.",
         "- Sichel ändert Ihre Dateien nie von selbst. Änderungen gibt es nur auf Ihren Wunsch: Entf (in den Papierkorb), Strg+S (Drehung in die Datei), E (Aufnahmedatum).",

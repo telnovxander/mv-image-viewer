@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterRemoval, relocate, step } from "./browse";
+import { afterRemoval, relocate, slideNext, step } from "./browse";
 
 describe("step", () => {
   it("moves within the folder", () => {
@@ -40,5 +40,19 @@ describe("afterRemoval (IV-07)", () => {
     expect(afterRemoval(1, 3)).toBe(1);
     expect(afterRemoval(2, 3)).toBe(1);
     expect(afterRemoval(0, 1)).toBe(-1);
+  });
+});
+
+describe("slideNext (IV-29)", () => {
+  it("goes on with the first image after the last one", () => {
+    expect(slideNext(0, 3)).toBe(1);
+    expect(slideNext(1, 3)).toBe(2);
+    expect(slideNext(2, 3)).toBe(0);
+  });
+  it("a slideshow started on the last image goes to the first", () => {
+    expect(slideNext(9, 10)).toBe(0);
+  });
+  it("handles an empty folder", () => {
+    expect(slideNext(0, 0)).toBe(0);
   });
 });
