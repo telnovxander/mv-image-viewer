@@ -9,8 +9,8 @@
 
 use serde::Deserialize;
 
-use super::dates::Stamp;
-use super::dates_tool::{can_write_date_taken, TOOL};
+use super::dates::{date_from_name, Stamp};
+use super::dates_tool::{can_set_file_created, can_write_date_taken, TOOL};
 use super::plan::{Change, Plan};
 
 /// A photo the user chose, with its current dates.
@@ -19,6 +19,9 @@ pub struct Chosen {
     pub path: String,
     pub taken: Option<Stamp>,
     pub modified: Option<Stamp>,
+    /// IV-29: the file's creation time (Windows "Date created"), local wall clock.
+    #[serde(default)]
+    pub created: Option<Stamp>,
 }
 
 impl<'de> Deserialize<'de> for Stamp {
@@ -38,6 +41,10 @@ pub enum Manual {
     Step { start: Stamp, step_seconds: i64 },
     /// Every date taken moved by `seconds` (files without one are left out).
     Shift { seconds: i64 },
+    /// IV-29: the file dates (modified and, on Windows, created) set to the date taken of each
+    /// file — from EXIF, or from its name when EXIF has none. The date taken itself is not
+    /// touched; files with no date at all are left out.
+    FromMetadata,
     /// Only a year, or a year and a month, or a season: the middle of the period is written.
     Approximate {
         year: u16,
@@ -75,6 +82,12 @@ pub fn middle_of(year: u16, month: Option<u8>, season: Option<u8>) -> Option<(St
     Some((noon, format!("approximate: {label}")))
 }
 
+/// The date in a file name (`IMG_20230512_143000.jpg`), if it has one.
+fn name_date(path: &str) -> Option<Stamp> {
+    let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
+    date_from_name(name).map(|n| n.stamp)
+}
+
 /// The plan for the chosen files. Files whose date taken cannot be written (not JPEG) get only
 /// their file date. Every file date follows its new date taken.
 pub fn plan(chosen: &[Chosen], how: &Manual, today: Stamp) -> Plan {
@@ -101,10 +114,30 @@ pub fn plan(chosen: &[Chosen], how: &Manual, today: Stamp) -> Plan {
                 .taken
                 .and_then(|t| Stamp::from_seconds(t.seconds() + seconds, 0)),
             Manual::Approximate { .. } => approximate.as_ref().map(|a| a.0),
+            Manual::FromMetadata => file.taken.or_else(|| name_date(&file.path)),
         };
         let Some(new) = new else { continue };
         let suspicious = new.year < 1990 || new > today;
         let note = approximate.as_ref().map(|a| a.1.clone());
+        if matches!(how, Manual::FromMetadata) {
+            for (field, now) in [
+                ("file_modified", file.modified),
+                ("file_created", file.created),
+            ] {
+                if now == Some(new) || (field == "file_created" && !can_set_file_created()) {
+                    continue;
+                }
+                changes.push(Change {
+                    path: file.path.clone(),
+                    field: field.into(),
+                    before: now.map(|m| m.iso()),
+                    after: Some(new.iso()),
+                    suspicious,
+                    note: None,
+                });
+            }
+            continue;
+        }
         if can_write_date_taken(&file.path) && file.taken != Some(new) {
             changes.push(Change {
                 path: file.path.clone(),
@@ -155,6 +188,7 @@ mod tests {
             path: path.into(),
             taken: taken.map(s),
             modified: Some(today()),
+            created: Some(today()),
         }
     }
 
@@ -325,5 +359,164 @@ mod tests {
         assert!(paths
             .iter()
             .all(|p| read_exif(p).and_then(|e| e.taken).is_none()));
+    }
+
+    #[test]
+    fn from_metadata_plans_only_file_dates() {
+        let files = [
+            chosen("D:/a/exif.jpg", Some("2019-06-01T09:00:00")),
+            chosen("D:/a/IMG_20230512_143000.png", None),
+            chosen("D:/a/no-date.png", None),
+        ];
+        let p = plan(&files, &Manual::FromMetadata, today());
+        assert!(
+            p.changes.iter().all(|c| c.field != "taken"),
+            "the date taken itself is never touched"
+        );
+        let modified: Vec<(&str, Option<&str>)> = p
+            .changes
+            .iter()
+            .filter(|c| c.field == "file_modified")
+            .map(|c| (c.path.as_str(), c.after.as_deref()))
+            .collect();
+        assert_eq!(
+            modified,
+            [
+                ("D:/a/exif.jpg", Some("2019-06-01T09:00:00")),
+                ("D:/a/IMG_20230512_143000.png", Some("2023-05-12T14:30:00")),
+            ],
+            "EXIF first, the name when EXIF has none, files without any date left out"
+        );
+        let created = p
+            .changes
+            .iter()
+            .filter(|c| c.field == "file_created")
+            .count();
+        let expected = if can_set_file_created() { 2 } else { 0 };
+        assert_eq!(
+            created, expected,
+            "the creation time only where the system can set it"
+        );
+
+        // A file whose dates already match has nothing to change.
+        let done = Chosen {
+            path: "D:/a/exif.jpg".into(),
+            taken: Some(s("2019-06-01T09:00:00")),
+            modified: Some(s("2019-06-01T09:00:00")),
+            created: Some(s("2019-06-01T09:00:00")),
+        };
+        assert!(plan(&[done], &Manual::FromMetadata, today())
+            .changes
+            .is_empty());
+    }
+
+    #[test]
+    fn from_metadata_applied_to_copies_and_undone() {
+        let temp = tempfile::tempdir().expect("temp");
+        let photos = temp.path().join("photos");
+        fs::create_dir(&photos).expect("mkdir");
+        let jpeg = photos.join("scan.jpg");
+        fs::copy(testdata("orientation-1.jpg"), &jpeg).expect("copy");
+        let png = photos.join("IMG_20230512_143000.png");
+        fs::copy(testdata("red.png"), &png).expect("copy");
+        let png_bytes = fs::read(&png).expect("read");
+        let journal = Journal::new(&temp.path().join("journal"));
+        let run = |p: &Plan, undoes: Option<u64>| {
+            let report = apply(
+                p,
+                0..p.changes.len(),
+                &journal,
+                undoes,
+                &AtomicBool::new(false),
+                apply_change,
+            )
+            .expect("apply");
+            assert_eq!(report.error, None);
+            report
+        };
+        // The JPEG gets a date taken first, as a camera would have written it.
+        let current = || -> Vec<Chosen> {
+            [&jpeg, &png]
+                .iter()
+                .map(|p| crate::vollmond::dates_tool::current(p).expect("current"))
+                .collect()
+        };
+        let taken = plan(
+            &current()[..1],
+            &Manual::Same {
+                date: s("2001-02-03T04:05:06"),
+            },
+            today(),
+        );
+        run(&taken, None);
+        let before = current();
+
+        let from = plan(&before, &Manual::FromMetadata, today());
+        let report = run(&from, None);
+        let after = current();
+        assert_eq!(after[0].modified, Some(s("2001-02-03T04:05:06")));
+        assert_eq!(after[1].modified, Some(s("2023-05-12T14:30:00")));
+        if can_set_file_created() {
+            assert_eq!(after[0].created, Some(s("2001-02-03T04:05:06")));
+            assert_eq!(after[1].created, Some(s("2023-05-12T14:30:00")));
+        }
+        assert_eq!(after[0].taken, before[0].taken, "the date taken stays");
+        assert_eq!(
+            fs::read(&png).expect("read"),
+            png_bytes,
+            "the picture stays"
+        );
+
+        let undo = undo_plan(&journal, report.op).expect("undo");
+        run(&undo, Some(report.op));
+        let back = current();
+        assert_eq!(back[0].modified, before[0].modified);
+        assert_eq!(back[1].modified, before[1].modified);
+        if can_set_file_created() {
+            assert_eq!(back[1].created, before[1].created);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn writing_the_date_taken_keeps_the_creation_time() {
+        let temp = tempfile::tempdir().expect("temp");
+        let jpeg = temp.path().join("scan.jpg");
+        fs::copy(testdata("orientation-1.jpg"), &jpeg).expect("copy");
+        let set = plan(
+            &[crate::vollmond::dates_tool::current(&jpeg).expect("current")],
+            &Manual::FromMetadata,
+            today(),
+        );
+        assert!(set.changes.is_empty(), "no date anywhere: nothing to do");
+        let first = crate::vollmond::dates_tool::current(&jpeg).expect("current");
+        let taken = plan(
+            std::slice::from_ref(&first),
+            &Manual::Same {
+                date: s("2001-02-03T04:05:06"),
+            },
+            today(),
+        );
+        let only_taken = Plan {
+            tool: taken.tool.clone(),
+            changes: taken
+                .changes
+                .into_iter()
+                .filter(|c| c.field == "taken")
+                .collect(),
+        };
+        let journal = Journal::new(&temp.path().join("journal"));
+        apply(
+            &only_taken,
+            0..only_taken.changes.len(),
+            &journal,
+            None,
+            &AtomicBool::new(false),
+            apply_change,
+        )
+        .expect("apply");
+        let now = crate::vollmond::dates_tool::current(&jpeg).expect("current");
+        assert_eq!(now.created, first.created);
+        assert_eq!(now.modified, first.modified);
     }
 }

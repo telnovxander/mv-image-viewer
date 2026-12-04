@@ -24,6 +24,12 @@ pub fn can_write_date_taken(path: &str) -> bool {
         || super::video::is_video(Path::new(path))
 }
 
+/// IV-29: whether this system lets the file's creation time be set (Windows "Date created").
+/// Elsewhere only the modification time is changed.
+pub const fn can_set_file_created() -> bool {
+    cfg!(windows)
+}
+
 /// The date taken of a photo (EXIF) or a video (QuickTime, as local time), `YYYY-MM-DDTHH:MM:SS`.
 fn taken_of(path: &Path) -> Option<String> {
     if super::video::is_video(path) {
@@ -135,6 +141,41 @@ fn set_file_time(path: &Path, time: SystemTime) -> Result<(), IvError> {
         .map_err(|e| IvError::from_io(&e, path))
 }
 
+/// The creation time of a file, where the system keeps one.
+fn created_time(path: &Path) -> Option<SystemTime> {
+    fs::metadata(path).and_then(|m| m.created()).ok()
+}
+
+/// Set the creation time of a file (Windows only; elsewhere `Unsupported`).
+#[cfg(windows)]
+fn set_created_time(path: &Path, time: SystemTime) -> Result<(), IvError> {
+    use std::os::windows::fs::FileTimesExt;
+    fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .and_then(|f| f.set_times(fs::FileTimes::new().set_created(time)))
+        .map_err(|e| IvError::from_io(&e, path))
+}
+
+#[cfg(not(windows))]
+fn set_created_time(path: &Path, _time: SystemTime) -> Result<(), IvError> {
+    Err(IvError::new(ErrorCode::Unsupported, path))
+}
+
+/// IV-29: writing the date taken puts a new file in place, which on Windows gets a new creation
+/// time; the old one is put back, like the modification time.
+fn keep_created(path: &Path, created: Option<SystemTime>) -> Result<(), IvError> {
+    match created {
+        Some(time) if can_set_file_created() => set_created_time(path, time),
+        _ => Ok(()),
+    }
+}
+
+fn seconds_of(time: SystemTime) -> i64 {
+    time.duration_since(UNIX_EPOCH)
+        .map_or(i64::MIN, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
+
 fn system_time(seconds: i64) -> SystemTime {
     match u64::try_from(seconds) {
         Ok(s) => UNIX_EPOCH + Duration::from_secs(s),
@@ -152,6 +193,7 @@ pub fn current(path: &Path) -> Result<super::manual_dates::Chosen, IvError> {
         path: path.display().to_string(),
         taken: taken_of(path).as_deref().and_then(Stamp::parse),
         modified: utc_to_local(seconds),
+        created: created_time(path).and_then(|t| utc_to_local(seconds_of(t))),
     })
 }
 
@@ -161,6 +203,7 @@ pub fn current(path: &Path) -> Result<super::manual_dates::Chosen, IvError> {
 ///   undo), written append-only, checked (date read back, picture the same) and renamed into
 ///   place; its file time is kept as it was.
 /// - `file_modified`: the file time becomes `after` (local time), checked by reading it back.
+/// - `file_created` (IV-29, Windows): the creation time becomes `after`, checked the same way.
 pub fn apply_change(change: &Change) -> Result<(), IvError> {
     let path = Path::new(&change.path);
     match change.field.as_str() {
@@ -168,6 +211,7 @@ pub fn apply_change(change: &Change) -> Result<(), IvError> {
             if !can_write_date_taken(&change.path) {
                 return Err(IvError::new(ErrorCode::Unsupported, path));
             }
+            let kept_created = created_time(path);
             if super::video::is_video(path) {
                 if taken_of(path) != change.before {
                     return Err(IvError::new(ErrorCode::ChangedMeanwhile, path));
@@ -177,7 +221,8 @@ pub fn apply_change(change: &Change) -> Result<(), IvError> {
                     .as_deref()
                     .and_then(Stamp::parse)
                     .map(local_to_utc);
-                return super::video::set_file_creation_time(path, seconds);
+                super::video::set_file_creation_time(path, seconds)?;
+                return keep_created(path, kept_created);
             }
             let kept_time = file_time(path)?;
             let bytes = fs::read(path).map_err(|e| IvError::from_io(&e, path))?;
@@ -196,10 +241,25 @@ pub fn apply_change(change: &Change) -> Result<(), IvError> {
                     Err(IvError::new(ErrorCode::VerifyFailed, file))
                 }
             })?;
-            set_file_time(path, kept_time)
+            set_file_time(path, kept_time)?;
+            keep_created(path, kept_created)
         }
         // Undoing a file date that had no readable value before: nothing to go back to.
-        "file_modified" if change.after.is_none() => Ok(()),
+        "file_modified" | "file_created" if change.after.is_none() => Ok(()),
+        "file_created" => {
+            let target = change
+                .after
+                .as_deref()
+                .and_then(Stamp::parse)
+                .ok_or_else(|| IvError::new(ErrorCode::Other, path))?;
+            let seconds = local_to_utc(target);
+            set_created_time(path, system_time(seconds))?;
+            if created_time(path).map(seconds_of) == Some(seconds) {
+                Ok(())
+            } else {
+                Err(IvError::new(ErrorCode::VerifyFailed, path))
+            }
+        }
         "file_modified" => {
             let target = change
                 .after
