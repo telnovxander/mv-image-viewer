@@ -13,6 +13,7 @@
 use std::fs;
 use std::io::{BufReader, Cursor};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
 use image::{DynamicImage, ImageDecoder, ImageReader};
@@ -114,6 +115,16 @@ pub fn make(path: &Path) -> Result<Vec<u8>, IvError> {
     scaled(path)
 }
 
+/// Extension of a temporary cache file: process id and a counter, unique per write.
+fn part_suffix() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "{}-{}.part",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
 /// The disk cache of thumbnails.
 #[derive(Debug, Clone)]
 pub struct ThumbCache {
@@ -144,7 +155,9 @@ impl ThumbCache {
         let jpeg = make(path)?;
         if fs::create_dir_all(&self.dir).is_ok() {
             // Written next to the entry, then renamed: a reader never sees half a JPEG.
-            let part = entry.with_extension(format!("{}.part", std::process::id()));
+            // The name is unique per write: the strip's workers and Vollmond may build the same
+            // thumbnail at once and must not write into one file (MV-16).
+            let part = entry.with_extension(part_suffix());
             if fs::write(&part, &jpeg).is_ok() && fs::rename(&part, &entry).is_err() {
                 let _ = fs::remove_file(&part);
             }
@@ -259,6 +272,34 @@ mod tests {
             .save(&big)
             .expect("save");
         assert_eq!(size_of(&make(&big).expect("big")), (THUMB_SIZE, 144));
+    }
+
+    #[test]
+    fn many_threads_building_one_thumbnail_never_share_a_temporary_file() {
+        let temp = tempfile::tempdir().expect("temp");
+        let photo = copy(temp.path(), "red.png");
+        let first = ThumbCache::new(&temp.path().join("cache"), CACHE_LIMIT);
+        let second = ThumbCache::new(&temp.path().join("cache"), CACHE_LIMIT);
+        let suffixes: std::collections::HashSet<String> = (0..100).map(|_| part_suffix()).collect();
+        assert_eq!(suffixes.len(), 100);
+        std::thread::scope(|scope| {
+            for i in 0..8 {
+                let cache = if i % 2 == 0 { &first } else { &second };
+                let photo = &photo;
+                scope.spawn(move || {
+                    let jpeg = cache.get(photo).expect("thumb");
+                    assert_eq!(size_of(&jpeg), (64, 48));
+                });
+            }
+        });
+        let left: Vec<_> = fs::read_dir(first.dir())
+            .expect("read")
+            .filter_map(Result::ok)
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(left.len(), 1, "{left:?}"); // one finished thumbnail, no temporary files
+        assert!(left[0].ends_with(".jpg"));
+        assert_eq!(size_of(&first.get(&photo).expect("cached")), (64, 48));
     }
 
     #[test]
